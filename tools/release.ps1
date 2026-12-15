@@ -70,4 +70,4 @@ Write-Host '  0. 发布属于对外操作，需要维护者明确授权后再继
 Write-Host "  1. 审核 git diff，提交本次改动"
 Write-Host "  2. git tag v$($pkg.version)；git push origin v$($pkg.version)"
 Write-Host "  3. 在 GitHub Actions 手动触发 Release OCS Ren，标签填 v$($pkg.version)"
-Write-Host '  4. 发布后确认 Release 附件与 Latest 状态，再检查镜像仓库是否同步'
+Write-Host '  4. 发布后确认 Release 附件与 Latest 状态；需要备份时手动执行 git push mirror main --tags'

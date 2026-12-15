@@ -2,7 +2,9 @@
 
 ## 未发布
 
-### OCS Ren 1.0.0
+* 移除 AI 自优化循环与镜像自动同步：仓库不再有定时任务，也不自动备份。私有镜像仓库保留，改为需要时手动推送；上游同步脚本保留，只在手动运行时生效。
+
+## OCS Ren 1.0.0 (2026-12-15)
 
 * 从 OCS Plus 0.1.11（官方 OCS 5.8.1 基线）fork 出个人开发版，脚本名、作者署名、仓库地址与更新通道全部独立，版本号从 1.0.0 起。
 * 字体特征表、在线通知与图标自托管到仓库 `public/`，上游 CDN 改为回退源；上游停服后字体解密与通知仍可用。
@@ -11,7 +13,6 @@
 * 新增私有镜像同步、自托管资源校验、上游按需同步脚本与低频 AI 自优化循环（只提草稿 PR）。
 
 以下条目为上游 OCS Plus 的历史记录，原样保留。
-
 
 ## OCS Plus 0.1.11 (2026-12-09)
 
@@ -1484,7 +1485,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 优化脚本CI自动化发布流程 ([ab907ef](https://github.com/ocsjs/ocsjs/commit/ab907ef4382a650d9f7fc8b09bb41fa868682215))
 
-
 ## [4.13.22](https://github.com/ocsjs/ocsjs/compare/4.13.19...4.13.22) (2026-06-11)
 
 
@@ -1493,7 +1493,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 修复超星答题时无法读取多行题目的问题 ([338fbfc](https://github.com/ocsjs/ocsjs/commit/338fbfc6e4bb9d41ea70e06e0eeba14130b4cf73))
 * **script:** 修复超星路径 mooc-ans/mycourse/studentstudy 跳转新版后404的问题 ([d2137ed](https://github.com/ocsjs/ocsjs/commit/d2137ed0a4a5211b54e539a277cb0c933f47ace5))
 * **script:** 修复中国大学MOOC无法提交视频内测验的问题 ([621c612](https://github.com/ocsjs/ocsjs/commit/621c6122c3de43909dc61a0515aaf5c86418582b))
-
 
 ## [4.13.19](https://github.com/ocsjs/ocsjs/compare/4.13.16...4.13.19) (2026-06-04)
 
@@ -1509,8 +1508,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * aPI Update ([849cde2](https://github.com/ocsjs/ocsjs/commit/849cde2b6c24814cde91d6f462add53d772c9244))
 * **script:** 添加搜索结果界面题库连接失败的解决提示 ([e42b682](https://github.com/ocsjs/ocsjs/commit/e42b68281762e539a35157831dff602c65633a61))
 
-
-
 ## [4.13.16](https://github.com/ocsjs/ocsjs/compare/4.13.15...4.13.16) (2026-05-29)
 
 
@@ -1518,11 +1515,7 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 兼容职教云资源库WAV音频任务点播放 ([76a1e56](https://github.com/ocsjs/ocsjs/commit/76a1e565b20e2b36a0aebd97c13c760dff0c7fa9))
 
-
-
 ## [4.13.15](https://github.com/ocsjs/ocsjs/compare/4.13.14...4.13.15) (2026-05-29)
-
-
 
 ## [4.13.14](https://github.com/ocsjs/ocsjs/compare/4.13.11...4.13.14) (2026-05-29)
 
@@ -1541,8 +1534,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 添加题库连接失败解决方法 ([53c01cb](https://github.com/ocsjs/ocsjs/commit/53c01cb0947e343d7e72ec59fba4941601caad50))
 
-
-
 ## [4.13.11](https://github.com/ocsjs/ocsjs/compare/4.13.7...4.13.11) (2026-05-26)
 
 
@@ -1557,16 +1548,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 添加如何关闭脚本的教程提示 ([4a7722d](https://github.com/ocsjs/ocsjs/commit/4a7722dc308d95162427a89317d05a37189b6bcd))
 * **script:** 添加题库数量限制（10个） ([65462a5](https://github.com/ocsjs/ocsjs/commit/65462a5ac9b15c51fb3bfcfe42dcd0d3e066d2c3))
 
-
-
 ## [4.13.7](https://github.com/ocsjs/ocsjs/compare/4.13.6...4.13.7) (2026-05-14)
 
 
 ### Features
 
 * **script:** 新增雨课堂V2学习内容自动看视频、和讨论功能 ([d8095b6](https://github.com/ocsjs/ocsjs/commit/d8095b63104706cb2ac46d899e573da6c778eafa))
-
-
 
 ## [4.13.6](https://github.com/ocsjs/ocsjs/compare/4.13.4...4.13.6) (2026-05-12)
 
@@ -1580,8 +1567,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修改题库配置按钮文案，优化题库配置界面文案，主次分明 ([3d237ea](https://github.com/ocsjs/ocsjs/commit/3d237ea7c2284c7560ef6fe8801b5491ed3e6dfc))
 
-
-
 ## [4.13.4](https://github.com/ocsjs/ocsjs/compare/4.13.2...4.13.4) (2026-04-23)
 
 
@@ -1589,8 +1574,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 兼容超星长时阅读任务点（限制翻页时间） ([ac34ba2](https://github.com/ocsjs/ocsjs/commit/ac34ba2d543afe9dc09c1803b558f7b37dbce095))
 * **script:** 添加超星域名支持：jnzyjsxy.cn ([a27cb49](https://github.com/ocsjs/ocsjs/commit/a27cb49b9111e3317120c33eff75981de4b19ed8))
-
-
 
 ## [4.13.2](https://github.com/ocsjs/ocsjs/compare/4.12.39...4.13.2) (2026-04-22)
 
@@ -1604,8 +1587,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 兼容雨课堂AI学伴自动学习 ([c96f4db](https://github.com/ocsjs/ocsjs/commit/c96f4db7d949df6f3fc983a6ae4783ece9b19783))
 
-
-
 ## [4.12.39](https://github.com/ocsjs/ocsjs/compare/4.12.38...4.12.39) (2026-04-20)
 
 
@@ -1616,16 +1597,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * 修复智慧职教题目识别丢失img的src问题,使用与学习通页面相同的方法,且考虑纯图片无法识别问题 ([3a23e04](https://github.com/ocsjs/ocsjs/commit/3a23e04d89bb7913638ec880e9817aaa013143ba))
 * 修复智慧职教题目识别丢失img的src问题,使用与学习通页面相同的方法,且考虑纯图片无法识别问题 ([d020954](https://github.com/ocsjs/ocsjs/commit/d0209548c56f6205b7c9edf4fe7ef84f334d03ec))
 
-
-
 ## [4.12.38](https://github.com/ocsjs/ocsjs/compare/4.12.37...4.12.38) (2026-04-20)
 
 
 ### Bug Fixes
 
 * **script:** 兼容26年上半年智慧树新版studywisdomh5网课更新 ([cf52bf0](https://github.com/ocsjs/ocsjs/commit/cf52bf019b3f9c36c82bc5b90e5e3125510ff3cb))
-
-
 
 ## [4.12.37](https://github.com/ocsjs/ocsjs/compare/4.12.32...4.12.37) (2026-04-15)
 
@@ -1646,8 +1623,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 添加超星阅读界面的使用提示 ([a8aa869](https://github.com/ocsjs/ocsjs/commit/a8aa8695efe8fb1c74baaab106c4c2401f86de53))
 * **script:** 优化超星跳转时间太长的问题，改成智能等待时间 ([6314616](https://github.com/ocsjs/ocsjs/commit/631461620821559ea1bf068ba2445308df4995f1))
 
-
-
 ## [4.12.32](https://github.com/ocsjs/ocsjs/compare/4.12.30...4.12.32) (2026-04-09)
 
 
@@ -1660,16 +1635,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 优化超星闯关模式重复提示 ([fd83815](https://github.com/ocsjs/ocsjs/commit/fd83815150eced1e8caf8d11493ab9841187c49c))
 
-
-
 ## [4.12.30](https://github.com/ocsjs/ocsjs/compare/4.12.29...4.12.30) (2026-03-20)
 
 
 ### Performance Improvements
 
 * **script:** 添加智慧树新智慧形态考试菜单进入菜单栏 ([d9d362b](https://github.com/ocsjs/ocsjs/commit/d9d362bdc5d9bbd3de04019dede94c856d68ac77))
-
-
 
 ## [4.12.29](https://github.com/ocsjs/ocsjs/compare/4.12.26...4.12.29) (2026-03-20)
 
@@ -1684,8 +1655,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 添加智慧树-新形态课程自动考试功能 ([587a045](https://github.com/ocsjs/ocsjs/commit/587a045ff454e20b5ecef7d509c0fb25f43af4db))
 
-
-
 ## [4.12.26](https://github.com/ocsjs/ocsjs/compare/4.12.23...4.12.26) (2026-03-18)
 
 
@@ -1699,16 +1668,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 添加新版职教云自动跳转旧版功能 ([55a9f1e](https://github.com/ocsjs/ocsjs/commit/55a9f1e198a71d8e8dd163cda4fdadfa8106c925))
 
-
-
 ## [4.12.23](https://github.com/ocsjs/ocsjs/compare/4.12.22...4.12.23) (2026-03-17)
 
 
 ### Bug Fixes
 
 * 修复上个版本无法打包的BUG ([97608d8](https://github.com/ocsjs/ocsjs/commit/97608d81991ce1e0f262e2e09f1252a4839996af))
-
-
 
 ## [4.12.22](https://github.com/ocsjs/ocsjs/compare/4.12.16...4.12.22) (2026-03-17)
 
@@ -1726,8 +1691,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * 更新API，添加新API $msg，可同时显示气泡和打印日志 ([099907a](https://github.com/ocsjs/ocsjs/commit/099907ae72be2cc50874162667528e1c6d643b8b))
 * 添加答题日志输出开关功能 ([d041373](https://github.com/ocsjs/ocsjs/commit/d04137339f023270f390c9344be74df854008181))
 
-
-
 ## [4.12.16](https://github.com/ocsjs/ocsjs/compare/4.12.15...4.12.16) (2026-03-06)
 
 
@@ -1736,16 +1699,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 修复智慧课程AI伴学的视频无法检测，以及掌握度只有一题的情况无法答题的BUG ([8ff88f2](https://github.com/ocsjs/ocsjs/commit/8ff88f2ddf2a16852082b5ca7d84575d5215bb6a))
 * **script:** 优化 eslint 报错 ([036644f](https://github.com/ocsjs/ocsjs/commit/036644fc351cbdba3cca55655200bf1cd421dc92))
 
-
-
 ## [4.12.15](https://github.com/ocsjs/ocsjs/compare/4.12.14...4.12.15) (2026-03-04)
 
 
 ### Bug Fixes
 
 * **script:** 修复2026上学期智慧树-新智慧课程无法自动下一章的BUG ([437696d](https://github.com/ocsjs/ocsjs/commit/437696da2017549c40e10584d964c82be77bd16e))
-
-
 
 ## [4.12.14](https://github.com/ocsjs/ocsjs/compare/4.12.13...4.12.14) (2026-02-28)
 
@@ -1754,16 +1713,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 添加ZE题库域名白名单授权 ([a5bdb91](https://github.com/ocsjs/ocsjs/commit/a5bdb919b28f87023e79230930f46245326aef6d))
 
-
-
 ## [4.12.13](https://github.com/ocsjs/ocsjs/compare/4.12.12...4.12.13) (2026-02-25)
 
 
 ### Bug Fixes
 
 * **script:** 适配 2026 上学期智慧树-新智慧学习界面 ([6f449cc](https://github.com/ocsjs/ocsjs/commit/6f449ccfc25c6d99d287ae39a6434a8a28a07f58))
-
-
 
 ## [4.12.12](https://github.com/ocsjs/ocsjs/compare/4.12.11...4.12.12) (2025-12-29)
 
@@ -1772,16 +1727,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 修复 github workflow 运行后 release 不显示更新内容的BUG ([96065e7](https://github.com/ocsjs/ocsjs/commit/96065e70fcea1226ffc97f6759ec4b10e0e6783c))
 
-
-
 ## [4.12.11](https://github.com/ocsjs/ocsjs/compare/4.12.10...4.12.11) (2025-12-29)
 
 
 ### Bug Fixes
 
 * 添加 git workflow 输出 ([467d53d](https://github.com/ocsjs/ocsjs/commit/467d53d5f96c44cb3629723ebf471a13b65e4b49))
-
-
 
 ## [4.12.10](https://github.com/ocsjs/ocsjs/compare/4.12.9...4.12.10) (2025-12-29)
 
@@ -1790,16 +1741,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 修复 github workflow 运行后 release 不显示更新内容的BUG ([addb25a](https://github.com/ocsjs/ocsjs/commit/addb25a5aceb6b0ae72ef1c8718797d60f595df0))
 
-
-
 ## [4.12.9](https://github.com/ocsjs/ocsjs/compare/4.12.8...4.12.9) (2025-12-29)
 
 
 ### Bug Fixes
 
 * 修复 github workflow 运行后 release 不显示更新内容的BUG ([2bacbfd](https://github.com/ocsjs/ocsjs/commit/2bacbfd0dcfe4f35d8058aee92aec07a376b96c4))
-
-
 
 ## [4.12.8](https://github.com/ocsjs/ocsjs/compare/4.12.7...4.12.8) (2025-12-29)
 
@@ -1808,16 +1755,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 持续修复 github workflow 运行后 release 不显示更新内容的BUG ([ecfa203](https://github.com/ocsjs/ocsjs/commit/ecfa20390b3648522a0b5383fcc6cae6d8cc4223))
 
-
-
 ## [4.12.7](https://github.com/ocsjs/ocsjs/compare/4.12.6...4.12.7) (2025-12-29)
 
 
 ### Bug Fixes
 
 * 修复 github workflow 运行后 release 不显示更新内容的BUG ([676c7ed](https://github.com/ocsjs/ocsjs/commit/676c7ed2dffc2f5a547a496b9fcf20ff3ab3dc14))
-
-
 
 ## [4.12.6](https://github.com/ocsjs/ocsjs/compare/4.12.4...4.12.6) (2025-12-29)
 
@@ -1827,16 +1770,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 适配2025-12月智慧树新智慧学习域名 ([acc2c79](https://github.com/ocsjs/ocsjs/commit/acc2c79ccb5c1542f92f1811d84e543caebd1fe8))
 * **script:** 修复超星学习通没配置题库无法跳过章节测试的BUG ([e27d978](https://github.com/ocsjs/ocsjs/commit/e27d978f3620a90e961c79f523d6cce3b58f6380))
 
-
-
 ## [4.12.4](https://github.com/ocsjs/ocsjs/compare/4.12.3...4.12.4) (2025-12-16)
 
 
 ### Bug Fixes
 
 * **core:** 修复答案为圆圈数字时无法答题的BUG ([676f437](https://github.com/ocsjs/ocsjs/commit/676f4374745effe0187460560e097bc5c2e84c14))
-
-
 
 ## [4.12.3](https://github.com/ocsjs/ocsjs/compare/4.12.0...4.12.3) (2025-12-03)
 
@@ -1872,16 +1811,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 优化 waitForElement API ([4cf2191](https://github.com/ocsjs/ocsjs/commit/4cf2191be1d36a61d78c878cfd45e282ad7f095b))
 
-
-
 ## [4.11.98](https://github.com/ocsjs/ocsjs/compare/4.11.97...4.11.98) (2025-11-24)
 
 
 ### Bug Fixes
 
 * **core:** 修复上个版本无法打包的BUG ([089aaaf](https://github.com/ocsjs/ocsjs/commit/089aaafcfefcdb1ae69fde9cdb0e1ad7aed376d3))
-
-
 
 ## [4.11.97](https://github.com/ocsjs/ocsjs/compare/4.11.96...4.11.97) (2025-11-24)
 
@@ -1890,8 +1825,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复高级设置无法打开的BUG ([81dbc12](https://github.com/ocsjs/ocsjs/commit/81dbc1254939a5996ff384c70a49169b7189d6b4))
 
-
-
 ## [4.11.96](https://github.com/ocsjs/ocsjs/compare/4.11.95...4.11.96) (2025-11-24)
 
 
@@ -1899,16 +1832,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复中国大学MOOC视频题目重复答题的BUG ([7c6fd88](https://github.com/ocsjs/ocsjs/commit/7c6fd8852af43022c18e21cb6582e8388eb2587e))
 
-
-
 ## [4.11.95](https://github.com/ocsjs/ocsjs/compare/4.11.94...4.11.95) (2025-11-23)
 
 
 ### Performance Improvements
 
 * aPI优化 ([f988878](https://github.com/ocsjs/ocsjs/commit/f988878dfb65c5feb95aaa771efe05eaa39944c0))
-
-
 
 ## [4.11.94](https://github.com/ocsjs/ocsjs/compare/4.11.86...4.11.94) (2025-11-23)
 
@@ -1928,16 +1857,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **core:** 优化题库搜索题目显示，可兼容长题目例如阅读理解上下文显示 ([2e62f4c](https://github.com/ocsjs/ocsjs/commit/2e62f4c35404ef8558456aa34c1309afb059d2fa))
 
-
-
 ## [4.11.86](https://github.com/ocsjs/ocsjs/compare/4.11.85...4.11.86) (2025-11-20)
 
 
 ### Bug Fixes
 
 * **script:** 修复上个版本类型报错 ([f472a0e](https://github.com/ocsjs/ocsjs/commit/f472a0e8ffc63b67ab03d56e19857a38d58d57bf))
-
-
 
 ## [4.11.85](https://github.com/ocsjs/ocsjs/compare/4.11.82...4.11.85) (2025-11-20)
 
@@ -1947,11 +1872,7 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 将超星环境调整脚本整合到内部，防止全局污染 ([b8a2a20](https://github.com/ocsjs/ocsjs/commit/b8a2a207a679eefd6647a9b058ea4f1dd39509fa))
 * **script:** 修复中国大学MOOC作业答题错乱问题 ([3dfcef1](https://github.com/ocsjs/ocsjs/commit/3dfcef1074d0e8258adee054af93ebb5d9373c35))
 
-
-
 ## [4.11.82](https://github.com/ocsjs/ocsjs/compare/4.11.81...4.11.82) (2025-11-14)
-
-
 
 ## [4.11.81](https://github.com/ocsjs/ocsjs/compare/4.11.78...4.11.81) (2025-11-14)
 
@@ -1961,8 +1882,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 修复职教云资源库附件视频任务无法完成的BUG ([e8635e5](https://github.com/ocsjs/ocsjs/commit/e8635e5e090243ba04aee82887c9f95190e32bcc))
 * **script:** 修复职教云资源库总是无法学满进度的BUG ([b06dc44](https://github.com/ocsjs/ocsjs/commit/b06dc44b5be6847dbdc238fc69fb9a732f1e6178))
 
-
-
 ## [4.11.78](https://github.com/ocsjs/ocsjs/compare/4.11.77...4.11.78) (2025-11-13)
 
 
@@ -1970,16 +1889,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修改职教云资源库视频PPT跳转间隔为5秒 ([32504fa](https://github.com/ocsjs/ocsjs/commit/32504fa2553925fae3439a769650aaf9b6734095))
 
-
-
 ## [4.1.76](https://github.com/ocsjs/ocsjs/compare/4.11.75...4.1.76) (2025-11-12)
 
 
 ### Bug Fixes
 
 * **script:** 修复职教云资源库PPT总是会返回第一页才结束的BUG ([5aab29b](https://github.com/ocsjs/ocsjs/commit/5aab29b9f67f743cef71ab2e99f3eec31d87c47a))
-
-
 
 ## [4.11.77](https://github.com/ocsjs/ocsjs/compare/4.1.76...4.11.77) (2025-11-12)
 
@@ -1988,16 +1903,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复职教云资源库PPT总是会返回第一页才结束的BUG ([e665f55](https://github.com/ocsjs/ocsjs/commit/e665f554d6b261cc176d38acc788e80f492923f1))
 
-
-
 ## [4.1.76](https://github.com/ocsjs/ocsjs/compare/4.11.75...4.1.76) (2025-11-12)
 
 
 ### Bug Fixes
 
 * **script:** 修复职教云资源库PPT总是会返回第一页才结束的BUG ([5aab29b](https://github.com/ocsjs/ocsjs/commit/5aab29b9f67f743cef71ab2e99f3eec31d87c47a))
-
-
 
 ## [4.11.75](https://github.com/ocsjs/ocsjs/compare/4.11.74...4.11.75) (2025-11-12)
 
@@ -2006,16 +1917,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复超星在章节列表页面提示已进入学习界面的BUG ([9e899e8](https://github.com/ocsjs/ocsjs/commit/9e899e82c70bfaf530d42e1bdaf489e0680723c5))
 
-
-
 ## [4.11.74](https://github.com/ocsjs/ocsjs/compare/4.11.73...4.11.74) (2025-11-12)
 
 
 ### Bug Fixes
 
 * **script:** 修复超星视频加载失败无法重启的BUG ([385d8a3](https://github.com/ocsjs/ocsjs/commit/385d8a32e40cc91dcb156f8c48238bedb060152b))
-
-
 
 ## [4.11.73](https://github.com/ocsjs/ocsjs/compare/4.11.69...4.11.73) (2025-11-12)
 
@@ -2025,8 +1932,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 使用软件辅助模拟输入填空适配智慧树智慧课程掌握度填空题 ([a57be37](https://github.com/ocsjs/ocsjs/commit/a57be3706f408f68401b80a0672d6599959aaa05))
 * **script:** 添加智慧树倍速最高风险说明 ([cffcbc9](https://github.com/ocsjs/ocsjs/commit/cffcbc981f28a91964ee2f7f17f170272c875ad0))
 * **script:** 修复配置多个题库其中某个超时无法答题的BUG ([dd569dc](https://github.com/ocsjs/ocsjs/commit/dd569dce9cb1697d0ee084d28f76eeafca9e52c3)), closes [#270](https://github.com/ocsjs/ocsjs/issues/270)
-
-
 
 ## [4.11.69](https://github.com/ocsjs/ocsjs/compare/4.11.64...4.11.69) (2025-11-09)
 
@@ -2043,8 +1948,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 适配智慧树-AI教学中心-智慧课程作业答题功能 ([3d124af](https://github.com/ocsjs/ocsjs/commit/3d124af156fa640099a7fb7d94fe5c0a684a9685))
 * **script:** 修复智慧树倍速失效的BUG ([26a9a6d](https://github.com/ocsjs/ocsjs/commit/26a9a6dd73106f956acc5f6a299651522a77b24a))
 
-
-
 ## [4.11.64](https://github.com/ocsjs/ocsjs/compare/4.11.61...4.11.64) (2025-11-07)
 
 
@@ -2052,8 +1955,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **core:** 答案匹配时移除标点符号保证匹配更加准确 ([3f02c30](https://github.com/ocsjs/ocsjs/commit/3f02c307de1baef626de8c2ad83830904fc519b7))
 * **scirpt:** 修复上个版本中国大学MOCC考试部分题目答题错误问题 ([bcf21b3](https://github.com/ocsjs/ocsjs/commit/bcf21b362c122d9414589d658cafc9e2ff19e398))
-
-
 
 ## [4.11.61](https://github.com/ocsjs/ocsjs/compare/4.11.51...4.11.61) (2025-11-06)
 
@@ -2076,8 +1977,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 添加超星凌晨刷课文案提示 ([f17992c](https://github.com/ocsjs/ocsjs/commit/f17992c778a14f67e652f2a9faefde6e55c42f87))
 * **script:** 添加多个答题页面菜单自动注册功能 ([b101424](https://github.com/ocsjs/ocsjs/commit/b10142401d8bb3a8874d6322f017881be7035d0f))
 
-
-
 ## [4.11.51](https://github.com/ocsjs/ocsjs/compare/4.11.47...4.11.51) (2025-11-05)
 
 
@@ -2094,8 +1993,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 ### Performance Improvements
 
 * **script:** 添加智慧树共享课作业开启前阅读须知功能 ([7e7657b](https://github.com/ocsjs/ocsjs/commit/7e7657b4ec91f43eb4f91a2b1cae5df64e98d14d))
-
-
 
 ## [4.11.47](https://github.com/ocsjs/ocsjs/compare/4.11.22...4.11.47) (2025-11-05)
 
@@ -2134,16 +2031,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 添加智慧树作业禁止同时打开多个界面答题文案 ([f1cd8cb](https://github.com/ocsjs/ocsjs/commit/f1cd8cbbc32491d3d80ef386dadd109c19d67f70))
 * **script:** 修改搜题超时默认时间为2分钟，最大值为3分钟 ([a2a662f](https://github.com/ocsjs/ocsjs/commit/a2a662f339352672fc2a825912f42d1c150b455b))
 
-
-
 ## [4.11.22](https://github.com/ocsjs/ocsjs/compare/4.11.21...4.11.22) (2025-10-16)
 
 
 ### Bug Fixes
 
 * **script:** 兼容2025下半年超星PPT新版无法完成的问题 ([cbe876e](https://github.com/ocsjs/ocsjs/commit/cbe876ef653ab24108b6dc471c2a6cd3231c3537))
-
-
 
 ## [4.11.21](https://github.com/ocsjs/ocsjs/compare/4.11.20...4.11.21) (2025-10-10)
 
@@ -2152,16 +2045,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 优化软件同步功能 ([2c1ecfc](https://github.com/ocsjs/ocsjs/commit/2c1ecfc59be7f5fb1a212a9e271eb619b90ac383))
 
-
-
 ## [4.11.20](https://github.com/ocsjs/ocsjs/compare/4.11.19...4.11.20) (2025-10-07)
 
 
 ### Bug Fixes
 
 * **script:** 修复软件开启同步后，其他非自动化辅助网页里面的脚本依然会同步的问题，造成用户以为当前页面可以使用软件辅助的错觉 ([65920e2](https://github.com/ocsjs/ocsjs/commit/65920e232a7ca9eaae7c163eea2254d350357c8b))
-
-
 
 ## [4.11.19](https://github.com/ocsjs/ocsjs/compare/4.11.18...4.11.19) (2025-09-26)
 
@@ -2170,16 +2059,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **core:** 修复题库请求时无法传递类型为0或者false的值 ([6c8a26f](https://github.com/ocsjs/ocsjs/commit/6c8a26f62c0bd31e3e7c22fe88bc689a420b508d))
 
-
-
 ## [4.11.18](https://github.com/ocsjs/ocsjs/compare/4.11.17...4.11.18) (2025-09-25)
 
 
 ### Bug Fixes
 
 * **script:** 修复上个版本智慧树会长时间不播放的BUG ([aa7c66f](https://github.com/ocsjs/ocsjs/commit/aa7c66f05a31d72223331efada8dec5d29fe88cc))
-
-
 
 ## [4.11.17](https://github.com/ocsjs/ocsjs/compare/4.11.8...4.11.17) (2025-09-25)
 
@@ -2203,16 +2088,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 优化题库配置文案和第三方连接文案 ([e66d399](https://github.com/ocsjs/ocsjs/commit/e66d3991099fa0d7d245c1cf9757a84ccff80b13))
 * **script:** 优化智慧树学习提示文案 ([5bc0545](https://github.com/ocsjs/ocsjs/commit/5bc0545e576120c260809fd3af9e0c4b6dc9b667))
 
-
-
 ## [4.11.8](https://github.com/ocsjs/ocsjs/compare/4.11.5...4.11.8) (2025-09-15)
 
 
 ### Features
 
 * **script:** - 添加搜题结果AI标注显示 ([7783cee](https://github.com/ocsjs/ocsjs/commit/7783cee4d1898ab1029189a8dd112f70ad45ed5a))
-
-
 
 ## [4.11.5](https://github.com/ocsjs/ocsjs/compare/4.11.4...4.11.5) (2025-09-09)
 
@@ -2221,16 +2102,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 尝试修复Git打包错误的BUG ([30cbbbc](https://github.com/ocsjs/ocsjs/commit/30cbbbc8726b18c6508a18ef75b500206e8e4647))
 
-
-
 ## [4.11.4](https://github.com/ocsjs/ocsjs/compare/4.11.3...4.11.4) (2025-09-09)
 
 
 ### Bug Fixes
 
 * 尝试修复Git打包错误的BUG ([abb6e7b](https://github.com/ocsjs/ocsjs/commit/abb6e7b4f919de3930186da9927827513a4f3390))
-
-
 
 ## [4.11.3](https://github.com/ocsjs/ocsjs/compare/4.11.2...4.11.3) (2025-09-09)
 
@@ -2239,16 +2116,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 对全部项目的依赖进行版本锁定 ([f760f6d](https://github.com/ocsjs/ocsjs/commit/f760f6d9ff78c3c8366b4c5b2eebb0b957abba19))
 
-
-
 ## [4.11.2](https://github.com/ocsjs/ocsjs/compare/4.11.1...4.11.2) (2025-09-09)
 
 
 ### Bug Fixes
 
 * **script:** 优化代码 ([bdbcb47](https://github.com/ocsjs/ocsjs/commit/bdbcb472fed208246333d35cc375a955c631023b))
-
-
 
 ## [4.11.1](https://github.com/ocsjs/ocsjs/compare/4.11.0...4.11.1) (2025-09-09)
 
@@ -2282,16 +2155,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 添加对2025-8月份智慧树新掌握度页面进行适配 ([07cab10](https://github.com/ocsjs/ocsjs/commit/07cab10e6593611680681983b9de12c4101f07de))
 * **script:** 新增智慧职教AI课程学习和作业脚本 ([27ec1fb](https://github.com/ocsjs/ocsjs/commit/27ec1fbb33772294e07e72f9e3c16b7d3ee6f629))
 
-
-
 ## [4.9.86](https://github.com/ocsjs/ocsjs/compare/4.9.85...4.9.86) (2025-06-08)
 
 
 ### Bug Fixes
 
 * **script:** 添加职教云卡死提示解决方法 ([05493be](https://github.com/ocsjs/ocsjs/commit/05493be36f61db90f1fa1d007dc8ef4b63f38a71))
-
-
 
 ## [4.9.85](https://github.com/ocsjs/ocsjs/compare/4.9.84...4.9.85) (2025-06-08)
 
@@ -2300,16 +2169,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复职教云获取数据错误的问题 ([5565799](https://github.com/ocsjs/ocsjs/commit/55657994c8716647ae62f3ce510ba9f91747665d))
 
-
-
 ## [4.9.84](https://github.com/ocsjs/ocsjs/compare/4.9.83...4.9.84) (2025-06-07)
 
 
 ### Bug Fixes
 
 * **script:** 修复智慧职教自定义全局倍速后导致其他脚本倍速选项也被修改的BUG ([5877a6c](https://github.com/ocsjs/ocsjs/commit/5877a6cd7a68589909544b5b04d197de694adadd))
-
-
 
 ## [4.9.83](https://github.com/ocsjs/ocsjs/compare/4.9.81...4.9.83) (2025-06-07)
 
@@ -2319,8 +2184,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * 修改脚本更新链接到教程官网的更新教程 ([dd24c40](https://github.com/ocsjs/ocsjs/commit/dd24c4091f93a34d5fe10e4542dda426e4953ffb))
 * **script:** 修复职教云卡在获取数据弹窗 ([8acf60d](https://github.com/ocsjs/ocsjs/commit/8acf60d90a8033dd7ba2c8ec1c7ae16b391eb737))
 
-
-
 ## [4.9.81](https://github.com/ocsjs/ocsjs/compare/4.9.79...4.9.81) (2025-05-29)
 
 
@@ -2329,16 +2192,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 兼容职教云添加章节层级名字后无法获取数据的问题 ([afa37cf](https://github.com/ocsjs/ocsjs/commit/afa37cf4ed47da77a2cc2711b240b449c69f7a2a))
 * **script:** 添加智慧树智慧课程跳转模式选择 ([822ab99](https://github.com/ocsjs/ocsjs/commit/822ab995421c1abe1b6997f5a8da3d807a5de3cd))
 
-
-
 ## [4.9.79](https://github.com/ocsjs/ocsjs/compare/4.9.78...4.9.79) (2025-05-24)
 
 
 ### Bug Fixes
 
 * **script:** 修复职教云章节列表前面有章节序号时无法读取数据的BUG ([6ffd21e](https://github.com/ocsjs/ocsjs/commit/6ffd21e42c0c87bddd5d54c396465647985bb6aa))
-
-
 
 ## [4.9.78](https://github.com/ocsjs/ocsjs/compare/4.9.77...4.9.78) (2025-05-18)
 
@@ -2347,16 +2206,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复职教云获取数据时跳转其他网页的BUG ([4237698](https://github.com/ocsjs/ocsjs/commit/4237698017e7d1bc03a3f91d91c2ad0f0280e9bb))
 
-
-
 ## [4.9.77](https://github.com/ocsjs/ocsjs/compare/4.9.76...4.9.77) (2025-05-11)
 
 
 ### Bug Fixes
 
 * 修复职教云0资源库无法下一章的BUG，兼容职教云部分PPT任务点 ([69230c4](https://github.com/ocsjs/ocsjs/commit/69230c4fc73af9f5e23ae908a66eeb58581d6063))
-
-
 
 ## [4.9.76](https://github.com/ocsjs/ocsjs/compare/4.9.71...4.9.76) (2025-05-09)
 
@@ -2377,16 +2232,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * 优化倍速设置选项，减少不必要的选项数量 ([566ff84](https://github.com/ocsjs/ocsjs/commit/566ff845cc04dc45f8a8bcb47bcb88de274b4690))
 * 优化超星随机答题文案，提示只有在搜不到答案的时候才使用随机答题 ([3e07067](https://github.com/ocsjs/ocsjs/commit/3e07067f6d86d35c99c0359fc202152905468109))
 
-
-
 ## [4.9.71](https://github.com/ocsjs/ocsjs/compare/4.9.70...4.9.71) (2025-05-07)
 
 
 ### Bug Fixes
 
 * **script:** 修复新版智慧树无法关闭弹窗的BUG ([7b356d3](https://github.com/ocsjs/ocsjs/commit/7b356d3b79f4e44111283e5579ae25d2a2bb3cc3))
-
-
 
 ## [4.9.70](https://github.com/ocsjs/ocsjs/compare/4.9.59...4.9.70) (2025-05-05)
 
@@ -2413,8 +2264,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修改软件辅助启动提示 ([0021b5d](https://github.com/ocsjs/ocsjs/commit/0021b5dd85fd5dd9b0f45dfd94175a7c3b34dd68))
 
-
-
 ## [4.9.59](https://github.com/ocsjs/ocsjs/compare/4.9.57...4.9.59) (2025-03-31)
 
 
@@ -2428,8 +2277,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * 添加超星 ccqmxx.com 域名适配支持 ([79eb947](https://github.com/ocsjs/ocsjs/commit/79eb94744e442a73022d59d1dca67b13035f30aa))
 * **script:** 添加题库配置相同检测，如果相同则提示 ([9acb07e](https://github.com/ocsjs/ocsjs/commit/9acb07e0bf5fbf6cf0d6d02f47fdce7a21e4a235))
 
-
-
 ## [4.9.57](https://github.com/ocsjs/ocsjs/compare/4.9.55...4.9.57) (2025-03-14)
 
 
@@ -2442,16 +2289,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 添加智慧树-智慧课程掌握度学习提示 ([908df79](https://github.com/ocsjs/ocsjs/commit/908df793965358d19c5cf87b792a7f47f2446a7d))
 
-
-
 ## [4.9.55](https://github.com/ocsjs/ocsjs/compare/4.9.54...4.9.55) (2025-03-14)
 
 
 ### Bug Fixes
 
 * 超星任务点检测优化 ([ce6c3ac](https://github.com/ocsjs/ocsjs/commit/ce6c3ac829f21b075592d0ad7cea7d670c7e132c))
-
-
 
 ## [4.9.54](https://github.com/ocsjs/ocsjs/compare/4.9.52...4.9.54) (2025-03-13)
 
@@ -2460,8 +2303,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 优化智慧树智慧课程视频检测，修复智慧树智慧课程检测不到任务点问题 ([2f3777d](https://github.com/ocsjs/ocsjs/commit/2f3777d4d072da3163ed21cb630488f3fd89ed61))
 
-
-
 ## [4.9.52](https://github.com/ocsjs/ocsjs/compare/4.9.51...4.9.52) (2025-03-12)
 
 
@@ -2469,11 +2310,7 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 修复 4.9.51 版本题库配置解析问题 ([b3d3e32](https://github.com/ocsjs/ocsjs/commit/b3d3e32e8b61f1bef7e7b94d631eccd47838a6dc))
 
-
-
 ## [4.9.51](https://github.com/ocsjs/ocsjs/compare/4.9.46...4.9.51) (2025-03-12)
-
-
 
 ## [4.9.46](https://github.com/ocsjs/ocsjs/compare/4.9.45...4.9.46) (2024-12-22)
 
@@ -2482,16 +2319,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 优化智慧树考试提示文案 ([b1e92a3](https://github.com/ocsjs/ocsjs/commit/b1e92a31b0a667d7f3cc1ae9cf462ba0277dcc2b))
 
-
-
 ## [4.9.45](https://github.com/ocsjs/ocsjs/compare/4.9.44...4.9.45) (2024-12-21)
 
 
 ### Bug Fixes
 
 * **script:** 修复上个版本图片链接处理导致的无法选择BUG ([baaed06](https://github.com/ocsjs/ocsjs/commit/baaed067f08f164821019c7b71287305f842b4d9))
-
-
 
 ## [4.9.44](https://github.com/ocsjs/ocsjs/compare/4.9.43...4.9.44) (2024-12-21)
 
@@ -2500,19 +2333,11 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **core:** 修复图片题解析错误导致的URL重复，图片重复显示等问题 ([f5cc59f](https://github.com/ocsjs/ocsjs/commit/f5cc59f8e6a87a7144d0540f64a4a586594c78ef))
 
-
-
 ## [4.9.43](https://github.com/ocsjs/ocsjs/compare/4.9.42...4.9.43) (2024-12-20)
-
-
 
 ## [4.9.42](https://github.com/ocsjs/ocsjs/compare/4.9.41...4.9.42) (2024-12-06)
 
-
-
 ## [4.9.41](https://github.com/ocsjs/ocsjs/compare/4.9.40...4.9.41) (2024-12-03)
-
-
 
 ## [4.9.40](https://github.com/ocsjs/ocsjs/compare/4.9.39...4.9.40) (2024-11-10)
 
@@ -2521,16 +2346,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 优化职教云资源库无法答题的问题 ([c94c41e](https://github.com/ocsjs/ocsjs/commit/c94c41eb46ace8fa63d0296d8199941a58a46314))
 
-
-
 ## [4.9.39](https://github.com/ocsjs/ocsjs/compare/4.9.37...4.9.39) (2024-11-09)
 
 
 ### Bug Fixes
 
 * 修复 select 选择框显示问题 ([9f5b741](https://github.com/ocsjs/ocsjs/commit/9f5b741147cb100848517ebd4d7d131159a3689e))
-
-
 
 ## [4.9.37](https://github.com/ocsjs/ocsjs/compare/4.9.36...4.9.37) (2024-11-06)
 
@@ -2539,8 +2360,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 添加超星自动跳转未完成任务点功能 ([24927e6](https://github.com/ocsjs/ocsjs/commit/24927e63e765d990ef6f0971b40121f8507463fd))
 
-
-
 ## [4.9.36](https://github.com/ocsjs/ocsjs/compare/4.9.35...4.9.36) (2024-11-06)
 
 
@@ -2548,27 +2367,15 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复选择输入框中默认值匹配错误导致的超星自动保存选择'save'，但是默认值依旧是80的问题 ([a2b639f](https://github.com/ocsjs/ocsjs/commit/a2b639fd5c22ef94a5d352cf6a62d79af6261ac7))
 
-
-
 ## [4.9.35](https://github.com/ocsjs/ocsjs/compare/4.9.34...4.9.35) (2024-10-21)
-
-
 
 ## [4.9.34](https://github.com/ocsjs/ocsjs/compare/4.9.33...4.9.34) (2024-10-18)
 
-
-
 ## [4.9.33](https://github.com/ocsjs/ocsjs/compare/4.9.32...4.9.33) (2024-10-17)
-
-
 
 ## [4.9.32](https://github.com/ocsjs/ocsjs/compare/4.9.31...4.9.32) (2024-10-09)
 
-
-
 ## [4.9.31](https://github.com/ocsjs/ocsjs/compare/4.9.29...4.9.31) (2024-09-13)
-
-
 
 ## [4.9.29](https://github.com/ocsjs/ocsjs/compare/4.9.28...4.9.29) (2024-08-10)
 
@@ -2576,8 +2383,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 ### Bug Fixes
 
 * **scirpt:** 修复资源库最新版链接类名改变问题 ([341b37f](https://github.com/ocsjs/ocsjs/commit/341b37f42c815fc7e401e23636a2388ab592cbe5))
-
-
 
 ## [4.9.28](https://github.com/ocsjs/ocsjs/compare/4.9.25...4.9.28) (2024-07-14)
 
@@ -2592,8 +2397,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 优化版本更新验证，不符合版本书写规范的话向用户提示报错 ([70dd13b](https://github.com/ocsjs/ocsjs/commit/70dd13b5c5cf58ccaf09cdc513c31985445023fe))
 
-
-
 ## [4.9.25](https://github.com/ocsjs/ocsjs/compare/4.9.24...4.9.25) (2024-07-13)
 
 
@@ -2601,11 +2404,7 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 新增智慧职教 webtrn.cn 套壳网站支持，新增对30分钟学习弹窗的关闭功能 ([b17a19f](https://github.com/ocsjs/ocsjs/commit/b17a19f0c87e94579d2abba09afdadd98bce8e7b))
 
-
-
 ## [4.9.24](https://github.com/ocsjs/ocsjs/compare/4.9.23...4.9.24) (2024-06-25)
-
-
 
 ## [4.9.23](https://github.com/ocsjs/ocsjs/compare/4.9.21...4.9.23) (2024-06-25)
 
@@ -2615,8 +2414,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 修复职教云资源库，课件类型为NAN的BUG ([8b8768e](https://github.com/ocsjs/ocsjs/commit/8b8768e311b41717cb7df9d73417cf2a700c107a))
 * **script:** 修复职教云资源库重复下一章的BUG ([b566a5c](https://github.com/ocsjs/ocsjs/commit/b566a5ccd66b285b994f57f05dc6e454b21ed059))
 
-
-
 ## [4.9.21](https://github.com/ocsjs/ocsjs/compare/4.9.20...4.9.21) (2024-06-19)
 
 
@@ -2625,16 +2422,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **core:** 修复题库配置 AnswererWrapper 自定义字段解析 handler 函数调用两次的BUG ([1e15377](https://github.com/ocsjs/ocsjs/commit/1e15377e0ed7b51f9777221607fa047800e7f765))
 * **script:** 修复搜索时换行被删除导致，两行合并造成的文字合并，导致搜索引擎可能出现的的搜索问题 ([b318c1e](https://github.com/ocsjs/ocsjs/commit/b318c1e227ebc0fe06c567139e1a09f307c106ec))
 
-
-
 ## [4.9.20](https://github.com/ocsjs/ocsjs/compare/4.9.19...4.9.20) (2024-06-13)
 
 
 ### Features
 
 * **script:** 新增 中国大学MOOC 考试功能 ([7286fa4](https://github.com/ocsjs/ocsjs/commit/7286fa47105a1ab8e06f7b4cca1c71354e59d015))
-
-
 
 ## [4.9.19](https://github.com/ocsjs/ocsjs/compare/4.9.18...4.9.19) (2024-06-05)
 
@@ -2644,8 +2437,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **core:** 修复使用精确匹配时，脚本的多选题搜索结果会全部显示已完成的BUG ([65cfc48](https://github.com/ocsjs/ocsjs/commit/65cfc4832bd1bb070169b02ba7672f3aa347c494))
 * **script:** 添加完成率百分比符号 ([beec370](https://github.com/ocsjs/ocsjs/commit/beec3707cf1de48685a7cbb899d70b0e0003ce98))
 
-
-
 ## [4.9.18](https://github.com/ocsjs/ocsjs/compare/4.9.17...4.9.18) (2024-06-04)
 
 
@@ -2653,16 +2444,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复全域名版本无法显示BUG ([6d52ec4](https://github.com/ocsjs/ocsjs/commit/6d52ec4983ce452fc072774abc358936380f4166))
 
-
-
 ## [4.9.17](https://github.com/ocsjs/ocsjs/compare/4.9.16...4.9.17) (2024-05-24)
 
 
 ### Bug Fixes
 
 * **script:** 修复上个版本任务点检测不到的BUG ([8bf7551](https://github.com/ocsjs/ocsjs/commit/8bf7551b41cd543bd3f345ec63320c8fa661a4e6))
-
-
 
 ## [4.9.16](https://github.com/ocsjs/ocsjs/compare/4.9.12...4.9.16) (2024-05-23)
 
@@ -2677,8 +2464,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 新增对超星链接任务点，音频PPT任务点的支持，优化代码，删除视频错误检测功能。 ([e90f1bb](https://github.com/ocsjs/ocsjs/commit/e90f1bbc3f13b966b020303e0498bd73e65844fd))
 
-
-
 ## [4.9.12](https://github.com/ocsjs/ocsjs/compare/4.9.8...4.9.12) (2024-05-11)
 
 
@@ -2689,11 +2474,7 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 修复超星课程进入时需要人脸识别，但是疯狂跳转新版本导致的人脸识别疯狂刷新的BUG ([4fb764b](https://github.com/ocsjs/ocsjs/commit/4fb764bd53411006c435a591167cb48bb0ec4a74))
 * **script:** 修复超星英语判断题的文本BUG ([5c785ab](https://github.com/ocsjs/ocsjs/commit/5c785ab3828897604d861fb521a2b17c9afbd4b4))
 
-
-
 ## [4.9.8](https://github.com/ocsjs/ocsjs/compare/4.9.7...4.9.8) (2024-05-10)
-
-
 
 ## [4.9.7](https://github.com/ocsjs/ocsjs/compare/4.9.6...4.9.7) (2024-05-10)
 
@@ -2701,8 +2482,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 ### Bug Fixes
 
 * **script:** 修复 '"@ocsjs/core"' has no exported member 'createQuestionTitleExtra'. BUG ([9f06abe](https://github.com/ocsjs/ocsjs/commit/9f06abee6747192c9fbe4b29ae82003e56481734))
-
-
 
 ## [4.9.6](https://github.com/ocsjs/ocsjs/compare/4.9.4...4.9.6) (2024-05-10)
 
@@ -2715,8 +2494,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 优化题库配置的开启和关闭按钮 ([b9197c6](https://github.com/ocsjs/ocsjs/commit/b9197c6eab4558061d8167b4fe7d5b1098bf83a4))
 * **script:** 优化题库配置的开启和关闭按钮 ([39b3046](https://github.com/ocsjs/ocsjs/commit/39b304671fb2991d7fbeac2ee1fabb757ebc50c4))
 
-
-
 ## [4.9.4](https://github.com/ocsjs/ocsjs/compare/4.9.3...4.9.4) (2024-05-04)
 
 
@@ -2724,11 +2501,7 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复无法移动面板至边缘导致自动登录失效的BUG ([a05d0a1](https://github.com/ocsjs/ocsjs/commit/a05d0a1cb1e354dccbb52a567b858a4eb7276e63))
 
-
-
 ## [4.9.3](https://github.com/ocsjs/ocsjs/compare/4.9.2...4.9.3) (2024-05-04)
-
-
 
 ## [4.9.2](https://github.com/ocsjs/ocsjs/compare/4.9.1...4.9.2) (2024-05-04)
 
@@ -2736,8 +2509,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 ### Bug Fixes
 
 * 导出 $elelment 对象，便于可修改 $modal 第二个参数 ([13a1b6d](https://github.com/ocsjs/ocsjs/commit/13a1b6d9d8e211e9b92558b950fbb0e96b0d6174))
-
-
 
 ## [4.9.1](https://github.com/ocsjs/ocsjs/compare/4.9.0...4.9.1) (2024-05-04)
 
@@ -2749,8 +2520,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 ### Features
 
 * **all:** 优化API，分离UI层为新项目 easy-us ([ecc4ff6](https://github.com/ocsjs/ocsjs/commit/ecc4ff6a56577d40a59aea47418138ad9b6c04f1))
-
-
 
 ## [4.8.30](https://github.com/ocsjs/ocsjs/compare/4.8.29...4.8.30) (2024-05-01)
 
@@ -2764,15 +2533,9 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 新增对职教云资源库的 spocjob 作业的支持 ([007d39a](https://github.com/ocsjs/ocsjs/commit/007d39af4fbfb474e47f180b8670479c0d7e9b4b))
 
-
-
 ## [4.8.29](https://github.com/ocsjs/ocsjs/compare/4.8.27...4.8.29) (2024-04-20)
 
-
-
 ## [4.8.27](https://github.com/ocsjs/ocsjs/compare/4.8.26...4.8.27) (2024-03-31)
-
-
 
 ## [4.8.26](https://github.com/ocsjs/ocsjs/compare/4.8.25...4.8.26) (2024-03-29)
 
@@ -2781,16 +2544,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 新增超星 cugbonline.cn 域名支持 ([359425a](https://github.com/ocsjs/ocsjs/commit/359425a92b93fc7fd93a3d55b69526d29db38d22))
 
-
-
 ## [4.8.25](https://github.com/ocsjs/ocsjs/compare/4.8.24...4.8.25) (2024-03-28)
 
 
 ### Bug Fixes
 
 * **script:** 修复添加额外菜单栏后，窗口无法正常最大化/最小化的BUG ([22c45bc](https://github.com/ocsjs/ocsjs/commit/22c45bc15d31ab1999761182d6ddbffec499e0ef))
-
-
 
 ## [4.8.24](https://github.com/ocsjs/ocsjs/compare/4.8.13...4.8.24) (2024-03-28)
 
@@ -2813,8 +2572,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **core:** 新增额外菜单栏功能，新增超星额外菜单栏快捷页面跳转按钮 ([c2066a0](https://github.com/ocsjs/ocsjs/commit/c2066a056439270f41a2f8cb0eee61a73690717e))
 * **script:** 新增【职教云】资源库作业支持 ([3cf9968](https://github.com/ocsjs/ocsjs/commit/3cf996824d1ff647499b3f8a12e6084eaf7ddf2d))
 
-
-
 ## [4.8.13](https://github.com/ocsjs/ocsjs/compare/4.8.11...4.8.13) (2024-03-14)
 
 
@@ -2822,8 +2579,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **core:** 全局设置中部分元素的值为空时恢复默认值 ([9d539d0](https://github.com/ocsjs/ocsjs/commit/9d539d045df7db40035cf00eba157f10b389e623))
 * **core:** 优化答题模块算法 ([545d9bc](https://github.com/ocsjs/ocsjs/commit/545d9bc5c98ff1b342789de9ec681e2e34efed0e))
-
-
 
 ## [4.8.11](https://github.com/ocsjs/ocsjs/compare/4.8.8...4.8.11) (2024-03-13)
 
@@ -2837,16 +2592,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 对 TikuAdapter 做适配提示 ([cf2fe10](https://github.com/ocsjs/ocsjs/commit/cf2fe109faf5990086de68fb1f7213f0d4807500))
 
-
-
 ## [4.8.8](https://github.com/ocsjs/ocsjs/compare/4.8.7...4.8.8) (2024-03-05)
 
 
 ### Bug Fixes
 
 * **script:** 优化超星视频重复播放时没有重置视频进度的问题 ([c167ff0](https://github.com/ocsjs/ocsjs/commit/c167ff094ffe4287002cd3e1f0b08b92a0a82ceb))
-
-
 
 ## [4.8.7](https://github.com/ocsjs/ocsjs/compare/4.8.6...4.8.7) (2024-03-01)
 
@@ -2855,16 +2606,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复2倍速被删除的BUG ([a861685](https://github.com/ocsjs/ocsjs/commit/a861685bea01f3bedad32c2828f2e2d3f38f94dd))
 
-
-
 ## [4.8.6](https://github.com/ocsjs/ocsjs/compare/4.8.5...4.8.6) (2024-02-28)
 
 
 ### Bug Fixes
 
 * **script:** 修改软件辅助返回字段 ([270f104](https://github.com/ocsjs/ocsjs/commit/270f104d4b490c55e2b6fc5d0b58d4cf5518aa80))
-
-
 
 ## [4.8.5](https://github.com/ocsjs/ocsjs/compare/4.8.0...4.8.5) (2024-02-28)
 
@@ -2929,8 +2676,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 简化 $console 生成的堆栈信息，减少存储量 ([2669525](https://github.com/ocsjs/ocsjs/commit/2669525fd942fa9a2e34e8166785e36891e1c5a3))
 * **script:** 添加更多的倍速选项 ([adf7e3d](https://github.com/ocsjs/ocsjs/commit/adf7e3dfb03838cd5dfaf3ebe1b55691685c5a09))
 
-
-
 ## [4.7.46](https://github.com/ocsjs/ocsjs/compare/4.7.35...4.7.46) (2023-12-20)
 
 
@@ -2942,8 +2687,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 ### Performance Improvements
 
 * **core:** type  update ([3fd3864](https://github.com/ocsjs/ocsjs/commit/3fd3864ea536038f616f2e357d1eee377a130d03))
-
-
 
 ## [4.7.35](https://github.com/ocsjs/ocsjs/compare/4.7.34...4.7.35) (2023-12-19)
 
@@ -2957,8 +2700,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 添加题库停用状态的开启提示 ([8e6aaed](https://github.com/ocsjs/ocsjs/commit/8e6aaedb13a3b3db51ffd0737ef037d628dc7033))
 
-
-
 ## [4.7.34](https://github.com/ocsjs/ocsjs/compare/4.7.33...4.7.34) (2023-12-13)
 
 
@@ -2966,16 +2707,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 优化 TikuAdapter 提示 ([43622ba](https://github.com/ocsjs/ocsjs/commit/43622ba2b48ead377c03fb52ee7c2778256b8002))
 
-
-
 ## [4.7.33](https://github.com/ocsjs/ocsjs/compare/4.7.32...4.7.33) (2023-12-13)
 
 
 ### Bug Fixes
 
 * **script:** 修复部分脚本管理器无法读取 [@connect](https://github.com/connect) 头部元数据的问题 ([69cec2f](https://github.com/ocsjs/ocsjs/commit/69cec2f98ee5835baceb7796284d654ffbad5720))
-
-
 
 ## [4.7.32](https://github.com/ocsjs/ocsjs/compare/4.7.30...4.7.32) (2023-12-13)
 
@@ -2989,16 +2726,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 添加 TikuAdapter 配置域名白名单提示 ([24d8026](https://github.com/ocsjs/ocsjs/commit/24d802626c5cf8f763f463b1d598227454d8e1e3))
 
-
-
 ## [4.7.30](https://github.com/ocsjs/ocsjs/compare/4.7.29...4.7.30) (2023-12-11)
 
 
 ### Bug Fixes
 
 * **script:** 修改TikuAdapter type 类型解析 ([9aaeb7d](https://github.com/ocsjs/ocsjs/commit/9aaeb7d5b862eb7e848f0022dc1272bd543b71be))
-
-
 
 ## [4.7.29](https://github.com/ocsjs/ocsjs/compare/4.7.27...4.7.29) (2023-12-11)
 
@@ -3012,8 +2745,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 添加 TikuAdapter 解析器说明 ([d200b22](https://github.com/ocsjs/ocsjs/commit/d200b22212300cb5b055471a4767b13a428660f4))
 
-
-
 ## [4.7.27](https://github.com/ocsjs/ocsjs/compare/4.7.25...4.7.27) (2023-12-11)
 
 
@@ -3026,16 +2757,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 新增 TikuAdapter 题库配置解析器，优化题库配置解析 ([1fc0d59](https://github.com/ocsjs/ocsjs/commit/1fc0d59313c2b2fe7f296b51340f3ff5d741e32e))
 
-
-
 ## [4.7.25](https://github.com/ocsjs/ocsjs/compare/4.7.24...4.7.25) (2023-12-08)
 
 
 ### Bug Fixes
 
 * **core:** 复上个版本无法输入任何文字的BUG ([133dd69](https://github.com/ocsjs/ocsjs/commit/133dd69f700c2fd4bebaad37afc9fa69060038ec))
-
-
 
 ## [4.7.24](https://github.com/ocsjs/ocsjs/compare/4.7.21...4.7.24) (2023-12-08)
 
@@ -3050,8 +2777,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **core:** 添加快捷键可以显示/隐藏 窗口功能 ([f33e67f](https://github.com/ocsjs/ocsjs/commit/f33e67f157d2ee6b1d8dfcfa3d783ddbc842a985))
 
-
-
 ## [4.7.21](https://github.com/ocsjs/ocsjs/compare/4.7.20...4.7.21) (2023-12-05)
 
 
@@ -3059,15 +2784,9 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **build:** 修复打包时不自动上传文件的BUG ([4983788](https://github.com/ocsjs/ocsjs/commit/4983788703e021d157b7562d0672848f00e04901))
 
-
-
 ## [4.7.20](https://github.com/ocsjs/ocsjs/compare/4.7.19...4.7.20) (2023-12-05)
 
-
-
 ## [4.7.19](https://github.com/ocsjs/ocsjs/compare/4.7.18...4.7.19) (2023-12-05)
-
-
 
 ## [4.7.18](https://github.com/ocsjs/ocsjs/compare/4.7.17...4.7.18) (2023-12-05)
 
@@ -3075,8 +2794,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 ### Bug Fixes
 
 * **build:** 修复上个版本无法自动打包的BUG，优化打包代码 ([74a97cd](https://github.com/ocsjs/ocsjs/commit/74a97cd4f187f694f9b63df581a40f6c4a1382b8))
-
-
 
 ## [4.7.17](https://github.com/ocsjs/ocsjs/compare/4.7.14...4.7.17) (2023-12-05)
 
@@ -3090,8 +2807,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 添加请求记录方法过滤选项 HEAD ([63b58d5](https://github.com/ocsjs/ocsjs/commit/63b58d5354d5b086479a9d1a63bdadf797a71e51))
 * **script:** 添加在线搜题题库配置为空的提示 ([7caf525](https://github.com/ocsjs/ocsjs/commit/7caf5252f9c7c35e69e9102bf70cdd554eae8e46))
-
-
 
 ## [4.7.14](https://github.com/ocsjs/ocsjs/compare/4.7.7...4.7.14) (2023-12-05)
 
@@ -3118,8 +2833,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **core:** request 模块的 gm http 的 data 使用 JSON.stringify 进行转换 ([7d4f660](https://github.com/ocsjs/ocsjs/commit/7d4f6602ecd7d0268b2e888c51a907f0a2cc4268))
 * **script:** 删除超星多余日志 ([7be1071](https://github.com/ocsjs/ocsjs/commit/7be10712c36bd35c21175862eb7be915971d7b52))
 
-
-
 ## [4.7.7](https://github.com/ocsjs/ocsjs/compare/4.7.1...4.7.7) (2023-11-30)
 
 
@@ -3142,8 +2855,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 导出 ICourseProject 变量，开发者调试功能中可用 ([13d8787](https://github.com/ocsjs/ocsjs/commit/13d8787feafba0593f463246fb1fac4b707e1922))
 * **script:** 增加超星任务点关闭后的开启提示 ([fe11e6e](https://github.com/ocsjs/ocsjs/commit/fe11e6ef7c1bc6360c1c8ea58cc7fe82e4552713))
-
-
 
 ## [4.7.1](https://github.com/ocsjs/ocsjs/compare/4.7.0...4.7.1) (2023-11-25)
 
@@ -3180,8 +2891,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 新增智慧职教-学习中心自动学习功能 ([0a8de35](https://github.com/ocsjs/ocsjs/commit/0a8de35bd99d74a43064a5f0213069e1d9ad80a1))
 * **script:** 优化全部网课平台的系统通知功能，添加任务点完成提示，添加智慧树验证码提示 ([7e30125](https://github.com/ocsjs/ocsjs/commit/7e30125fd0858bd9c2067de0e7f3ad95bf639ff9))
 
-
-
 ## [4.6.32](https://github.com/ocsjs/ocsjs/compare/4.6.29...4.6.32) (2023-11-01)
 
 
@@ -3195,11 +2904,7 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **core:** 添加优先级选项，排序特定脚本的执行速度 ([049234c](https://github.com/ocsjs/ocsjs/commit/049234c280835363d1e56581cbe782d8e98424e6))
 * **script:** 新增职教云资源库 pdf 支持，新增职教云作业脚本 ([f703288](https://github.com/ocsjs/ocsjs/commit/f703288641ecf794635b50922a0dab3b717f3446))
 
-
-
 ## [4.6.28](https://github.com/ocsjs/ocsjs/compare/4.6.27...4.6.28) (2023-10-24)
-
-
 
 ## [4.6.29](https://github.com/ocsjs/ocsjs/compare/4.6.28...4.6.29) (2023-10-24)
 
@@ -3208,16 +2913,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复软件配置同步失败问题 ([98eeb3d](https://github.com/ocsjs/ocsjs/commit/98eeb3de94e6a434bf84f1d64a2036624203df19))
 
-
-
 ## [4.6.28](https://github.com/ocsjs/ocsjs/compare/4.6.27...4.6.28) (2023-10-24)
 
 
 ### Bug Fixes
 
 * **script:** 修复上个版本无法答题的BUG ([7918a3d](https://github.com/ocsjs/ocsjs/commit/7918a3d7bf4b7e0bfb78fc4a7ac1a9e6058445d7))
-
-
 
 ## [4.6.27](https://github.com/ocsjs/ocsjs/compare/4.6.25...4.6.27) (2023-10-24)
 
@@ -3226,8 +2927,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复超星章节测试题库被禁用的时候依然使用的BUG ([fff8cc4](https://github.com/ocsjs/ocsjs/commit/fff8cc4d41e49cf8c4f0d8f13f9cde3143505434))
 * **script:** 修复智慧树检测习惯分出错 ([436eedd](https://github.com/ocsjs/ocsjs/commit/436eedd449c15d74be8b4b07fdd33d7c01e3db0e))
-
-
 
 ## [4.6.25](https://github.com/ocsjs/ocsjs/compare/4.6.23...4.6.25) (2023-10-22)
 
@@ -3241,8 +2940,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 新增可以设置不被软件配置同步覆盖的设置，修复智慧树学习记录刷新后清空的BUG ([b35f87f](https://github.com/ocsjs/ocsjs/commit/b35f87fc5fd01a9de37fdc2855da2f6dfd8fc9df))
 
-
-
 ## [4.6.23](https://github.com/ocsjs/ocsjs/compare/4.6.22...4.6.23) (2023-10-20)
 
 
@@ -3253,8 +2950,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 将软件同步功能加快到 onactive ([db44761](https://github.com/ocsjs/ocsjs/commit/db4476158b39765c28cfe5491cacfedc4a193c2b))
 * **script:** 优化超星新课程页面不显示使用提示的问题 ([3daf262](https://github.com/ocsjs/ocsjs/commit/3daf2623a97cd1a6d22aa3c3fd6bfc1e2b960f39))
 * **script:** 优化智慧树弹窗答题 ([e7a7a1f](https://github.com/ocsjs/ocsjs/commit/e7a7a1f12246da929d106e69be50aca60d519117))
-
-
 
 ## [4.6.22](https://github.com/ocsjs/ocsjs/compare/4.6.19...4.6.22) (2023-10-19)
 
@@ -3268,8 +2963,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 兼容智慧职教套壳网站 courshare.cn ([7a2a088](https://github.com/ocsjs/ocsjs/commit/7a2a08832cafaefc70cefc7a3cec63131796655a))
 * **script:** 收录超星套壳域名 qutjxjy.cn ynny.cn ([2d9b6fc](https://github.com/ocsjs/ocsjs/commit/2d9b6fcc81fa8ddce44fcc24d1756a6ef07624af))
-
-
 
 ## [4.6.19](https://github.com/ocsjs/ocsjs/compare/4.6.10...4.6.19) (2023-10-15)
 
@@ -3289,11 +2982,7 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 添加对自动调整窗口开关的重启提示 ([46b957b](https://github.com/ocsjs/ocsjs/commit/46b957b6706bf501d8a22b3b0f336e5f83deb31f))
 * **script:** 添加职教云【资源库】支持 ([da6f135](https://github.com/ocsjs/ocsjs/commit/da6f135276ace1394c4072f2a4cd02625753a689))
 
-
-
 ## [4.6.10](https://github.com/ocsjs/ocsjs/compare/4.6.9...4.6.10) (2023-10-02)
-
-
 
 ## [4.6.9](https://github.com/ocsjs/ocsjs/compare/4.6.7...4.6.9) (2023-10-02)
 
@@ -3307,8 +2996,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 新增超星阅读任务无限阅读功能 ([137f739](https://github.com/ocsjs/ocsjs/commit/137f7397cef6554260db10f0d2a7535ca3db8073))
 
-
-
 ## [4.6.7](https://github.com/ocsjs/ocsjs/compare/4.6.5...4.6.7) (2023-09-26)
 
 
@@ -3321,8 +3008,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 新增功能：超星强制答题功能，没有黄色任务点的章节测试也可以运行自动答题。 ([453d254](https://github.com/ocsjs/ocsjs/commit/453d254aa575b23ad7571b811dc618a467ae1826))
 
-
-
 ## [4.6.5](https://github.com/ocsjs/ocsjs/compare/4.6.4...4.6.5) (2023-09-25)
 
 
@@ -3330,16 +3015,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复智慧树调成窗口大于最小值后依然说不对的BUG ([be94200](https://github.com/ocsjs/ocsjs/commit/be9420097c81574b9b6b4a910808f27f19cbdf23))
 
-
-
 ## [4.6.4](https://github.com/ocsjs/ocsjs/compare/4.6.3...4.6.4) (2023-09-24)
 
 
 ### Features
 
 * **script:** 添加智慧树窗口自动调节功能的选项按钮 ([0543ca1](https://github.com/ocsjs/ocsjs/commit/0543ca1e6a8acd92bdc2b1889beb7a4d8c0a2caf))
-
-
 
 ## [4.6.3](https://github.com/ocsjs/ocsjs/compare/4.6.2...4.6.3) (2023-09-24)
 
@@ -3353,16 +3034,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 添加自动设置窗口大小功能，避免元素无法点击 ([6aed250](https://github.com/ocsjs/ocsjs/commit/6aed250ea05a65c39ff5b5c36783510b2210781d))
 
-
-
 ## [4.6.2](https://github.com/ocsjs/ocsjs/compare/4.6.1...4.6.2) (2023-09-22)
 
 
 ### Bug Fixes
 
 * **script:** 修复上个版本智慧树作业BUG ([e782403](https://github.com/ocsjs/ocsjs/commit/e7824039f22862ebbd412f43c37b248bea4b0232))
-
-
 
 ## [4.6.1](https://github.com/ocsjs/ocsjs/compare/4.6.0...4.6.1) (2023-09-22)
 
@@ -3381,8 +3058,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 新增软件辅助功能，全面优化智慧树，共享课学习作业考试以及学分课视频 ([18a2725](https://github.com/ocsjs/ocsjs/commit/18a2725328b7917b8417ff8111e8a09fb4e09052))
 * **script:** 优化超星最新考试页面支持 ([9e71239](https://github.com/ocsjs/ocsjs/commit/9e712393e26b8faced900a4e56bc8c4f0dc00294))
 
-
-
 ## [4.5.8](https://github.com/ocsjs/ocsjs/compare/4.5.5...4.5.8) (2023-09-15)
 
 
@@ -3392,8 +3067,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 修复在中国大学MOOC中点击事件监听被修改的问题，将 addEventListener('click') 改成 onlick ([b1eba8f](https://github.com/ocsjs/ocsjs/commit/b1eba8ff742738ff412f94b2f0e6ba83819250a4))
 * **script:** 修复智慧树最新版脚本被检测的问题 ([adfe7a0](https://github.com/ocsjs/ocsjs/commit/adfe7a0cee1994396714cd3e01868cad409476c5))
 
-
-
 ## [4.5.5](https://github.com/ocsjs/ocsjs/compare/4.5.4...4.5.5) (2023-09-12)
 
 
@@ -3401,16 +3074,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 使更新模块可视化 ([0e27628](https://github.com/ocsjs/ocsjs/commit/0e27628d319db704f9849926a9602d1406f43e63))
 
-
-
 ## [4.5.4](https://github.com/ocsjs/ocsjs/compare/4.5.3...4.5.4) (2023-09-12)
 
 
 ### Bug Fixes
 
 * **core and script:** 修复上个版本出现的弹窗底部消失的问题，优化超星自动答题后台日志 ([37e6749](https://github.com/ocsjs/ocsjs/commit/37e6749a5bbef7788b2bd3b6efd2aba98581ceba))
-
-
 
 ## [4.5.3](https://github.com/ocsjs/ocsjs/compare/4.5.0...4.5.3) (2023-09-12)
 
@@ -3430,8 +3099,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 重写职教云刷课逻辑 ([1b50d5b](https://github.com/ocsjs/ocsjs/commit/1b50d5b330db5676b94777245657793f5c55162d))
 
-
-
 ## [4.4.35](https://github.com/ocsjs/ocsjs/compare/4.4.34...4.4.35) (2023-09-04)
 
 
@@ -3441,16 +3108,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 修复超星选择题选中的答案被取消的BUG ([808709a](https://github.com/ocsjs/ocsjs/commit/808709a7503c3d34c2463d3156c1fde26deb8267))
 * test ([c70ec9b](https://github.com/ocsjs/ocsjs/commit/c70ec9b94d166c5f6ab4a4aa649f7ca8f004199a))
 
-
-
 ## [4.4.34](https://github.com/ocsjs/ocsjs/compare/4.4.33...4.4.34) (2023-08-25)
 
 
 ### Bug Fixes
 
 * 优化打包文件 ([3fd8657](https://github.com/ocsjs/ocsjs/commit/3fd86577271cd49746b64bae9a7131f7dc99c83f))
-
-
 
 ## [4.4.33](https://github.com/ocsjs/ocsjs/compare/4.4.32...4.4.33) (2023-08-25)
 
@@ -3459,16 +3122,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 优化github actions ([9f6608c](https://github.com/ocsjs/ocsjs/commit/9f6608cd775ac121ce5fcb070ba0b1b699a54cc6))
 
-
-
 ## [4.4.32](https://github.com/ocsjs/ocsjs/compare/4.4.31...4.4.32) (2023-08-25)
 
 
 ### Bug Fixes
 
 * **script:** 优化智慧树最新异常检测 ([b634a46](https://github.com/ocsjs/ocsjs/commit/b634a4694a1fcf88956f6dcde9f8e7a8b891fccd))
-
-
 
 ## [4.4.31](https://github.com/ocsjs/ocsjs/compare/4.4.30...4.4.31) (2023-08-05)
 
@@ -3477,16 +3136,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复超星判断题更新后，文字优化不兼容的问题 ([f7beff9](https://github.com/ocsjs/ocsjs/commit/f7beff9e109c5c07a2f27df567c7cff319a4caff))
 
-
-
 ## [4.4.30](https://github.com/ocsjs/ocsjs/compare/4.4.29...4.4.30) (2023-06-22)
 
 
 ### Bug Fixes
 
 * **script:** 新增超星分录题支持 ([68c007b](https://github.com/ocsjs/ocsjs/commit/68c007bb7ad890e57cec8cd5c39ff30b00ee599f))
-
-
 
 ## [4.4.29](https://github.com/ocsjs/ocsjs/compare/4.4.25...4.4.29) (2023-06-22)
 
@@ -3498,16 +3153,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 新增超星题目类型支持：资料题 ([b6d3a00](https://github.com/ocsjs/ocsjs/commit/b6d3a006fb64b1f5aa58f806a68cfc56980ea340))
 * **script:** 修复超星作业考试文本框无法自动保存BUG ([ec58efe](https://github.com/ocsjs/ocsjs/commit/ec58efedc5d047ddb1c66b32023df0e24709f315))
 
-
-
 ## [4.4.25](https://github.com/ocsjs/ocsjs/compare/4.4.24...4.4.25) (2023-05-25)
 
 
 ### Bug Fixes
 
 * **core:** 修复上个版本题库连接超时问题 ([1c045ef](https://github.com/ocsjs/ocsjs/commit/1c045ef549a75717981bd99e97b4ecbee9d6f20d))
-
-
 
 ## [4.4.24](https://github.com/ocsjs/ocsjs/compare/4.4.23...4.4.24) (2023-05-25)
 
@@ -3517,11 +3168,7 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script and core:** 修复题库状态检测无限执行的BUG，优化 onrender 中的监听器执行逻辑 ([cbe7f0b](https://github.com/ocsjs/ocsjs/commit/cbe7f0b9a1a2bdb47f0dff09739b41270b556c70))
 * **script:** 优化智慧职教使用提示 ([ca5d4b3](https://github.com/ocsjs/ocsjs/commit/ca5d4b3ea4f29a265497ae0b401f3e28a575b081))
 
-
-
 ## [4.4.23](https://github.com/ocsjs/ocsjs/compare/4.4.22...4.4.23) (2023-05-20)
-
-
 
 ## [4.4.22](https://github.com/ocsjs/ocsjs/compare/4.4.21...4.4.22) (2023-05-20)
 
@@ -3530,15 +3177,9 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **build:** update build file ([c5d50b1](https://github.com/ocsjs/ocsjs/commit/c5d50b14bc4d834a3d5b8c82931abae8b15fca70))
 
-
-
 ## [4.4.21](https://github.com/ocsjs/ocsjs/compare/4.4.20...4.4.21) (2023-05-20)
 
-
-
 ## [4.4.20](https://github.com/ocsjs/ocsjs/compare/4.4.19...4.4.20) (2023-05-20)
-
-
 
 ## [4.4.19](https://github.com/ocsjs/ocsjs/compare/4.4.15...4.4.19) (2023-05-20)
 
@@ -3553,16 +3194,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **all:** 添加配置分割线，便于设置区域分组 ([980d591](https://github.com/ocsjs/ocsjs/commit/980d591c92466c79d2a35f40c8dacd6b633ed7a7))
 
-
-
 ## [4.4.15](https://github.com/ocsjs/ocsjs/compare/4.4.14...4.4.15) (2023-05-16)
 
 
 ### Bug Fixes
 
 * **core:** 规范搜题请求处理，修复在url中存在变量时多加一个问号的BUG ([c0f561d](https://github.com/ocsjs/ocsjs/commit/c0f561d8c2ec6577f6594f0920bde9c686c23a22)), closes [#97](https://github.com/ocsjs/ocsjs/issues/97)
-
-
 
 ## [4.4.14](https://github.com/ocsjs/ocsjs/compare/4.4.13...4.4.14) (2023-05-16)
 
@@ -3572,16 +3209,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 修复智慧职教多层级任务检测 ([64aaf13](https://github.com/ocsjs/ocsjs/commit/64aaf138762d21c3916c7dc7003a4ae3040b3655))
 * **script:** 优化题库状态停用显示 ([a012a56](https://github.com/ocsjs/ocsjs/commit/a012a569a5817f2af8ec655755d78b23447b48e8))
 
-
-
 ## [4.4.13](https://github.com/ocsjs/ocsjs/compare/4.4.12...4.4.13) (2023-05-12)
 
 
 ### Bug Fixes
 
 * **script:** 修复题库缓存不是最新的BUG ([a7a89b9](https://github.com/ocsjs/ocsjs/commit/a7a89b98d7ee672b47dc63fb36ba6eaa9e37c87d))
-
-
 
 ## [4.4.12](https://github.com/ocsjs/ocsjs/compare/4.4.11...4.4.12) (2023-05-12)
 
@@ -3590,8 +3223,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复题库配置清空后会留下两个小括号的bug ([0993a52](https://github.com/ocsjs/ocsjs/commit/0993a52d52dca43951279076783ca047a10dc234))
 
-
-
 ## [4.4.11](https://github.com/ocsjs/ocsjs/compare/4.4.10...4.4.11) (2023-05-12)
 
 
@@ -3599,19 +3230,11 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 继续优化智慧树作业考试检测 ([2a337bb](https://github.com/ocsjs/ocsjs/commit/2a337bb56c3a5f5a157ff80c213c14521d8f0c4c))
 
-
-
 ## [4.4.10](https://github.com/ocsjs/ocsjs/compare/4.4.9...4.4.10) (2023-05-11)
-
-
 
 ## [4.4.9](https://github.com/ocsjs/ocsjs/compare/4.4.8...4.4.9) (2023-05-11)
 
-
-
 ## [4.4.8](https://github.com/ocsjs/ocsjs/compare/4.4.7...4.4.8) (2023-05-11)
-
-
 
 ## [4.4.7](https://github.com/ocsjs/ocsjs/compare/4.4.5...4.4.7) (2023-05-11)
 
@@ -3626,11 +3249,7 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 新增题库开关功能 ([07f3cfc](https://github.com/ocsjs/ocsjs/commit/07f3cfcba517edd86cd38f4c0fcabd99ef3ed4fa))
 
-
-
 ## [4.4.5](https://github.com/ocsjs/ocsjs/compare/4.4.4...4.4.5) (2023-05-10)
-
-
 
 ## [4.4.4](https://github.com/ocsjs/ocsjs/compare/4.4.3...4.4.4) (2023-05-10)
 
@@ -3639,11 +3258,7 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复智慧树考试作业进入后不自动开始，而是需要刷新才能开始的BUG ([8f197ec](https://github.com/ocsjs/ocsjs/commit/8f197ec3d3418663698e9495de4909c1b2123ee5))
 
-
-
 ## [4.4.3](https://github.com/ocsjs/ocsjs/compare/4.4.2...4.4.3) (2023-05-09)
-
-
 
 ## [4.4.2](https://github.com/ocsjs/ocsjs/compare/4.4.1...4.4.2) (2023-05-09)
 
@@ -3651,8 +3266,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 ### Bug Fixes
 
 * **script:** 修复智慧树作业考试阅读理解小题读取失败的BUG ([37e42f1](https://github.com/ocsjs/ocsjs/commit/37e42f10adfb3198dbb4738dbfd232d0bd736421))
-
-
 
 ## [4.4.1](https://github.com/ocsjs/ocsjs/compare/4.4.0...4.4.1) (2023-05-09)
 
@@ -3685,8 +3298,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 增加搜索结果与题目同步显示功能 ([f793d43](https://github.com/ocsjs/ocsjs/commit/f793d431cd51ca54dd984ff36d1ef1884833b8c2))
 * **script:** 增加职教云考试功能 ([c9bc7ad](https://github.com/ocsjs/ocsjs/commit/c9bc7ad5cdf07c292b380cedc273fc407329e02e))
 
-
-
 ## [4.3.7](https://github.com/ocsjs/ocsjs/compare/4.3.5...4.3.7) (2023-04-24)
 
 
@@ -3704,8 +3315,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **core:** add woker.onElementSearched args[1] : root ([c0244e9](https://github.com/ocsjs/ocsjs/commit/c0244e998f7893761557d7354d232de9438e00c2))
 
-
-
 ## [4.3.5](https://github.com/ocsjs/ocsjs/compare/4.3.3...4.3.5) (2023-04-24)
 
 
@@ -3714,8 +3323,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 修复题库缓存搜索时每题只出一个结果的BUG ([222735a](https://github.com/ocsjs/ocsjs/commit/222735a98cf94f09e6b69eb313c98283e42561a9))
 * **script:** 修复智慧职教MOOC自动答题的填空题无法填空的BUG ([565f879](https://github.com/ocsjs/ocsjs/commit/565f8799518912a65c818baf55a8671576af659f))
 
-
-
 ## [4.3.3](https://github.com/ocsjs/ocsjs/compare/4.3.2...4.3.3) (2023-04-24)
 
 
@@ -3723,16 +3330,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 撤回智慧树图片识别，否则导致作业考试无法使用。 ([fe5b197](https://github.com/ocsjs/ocsjs/commit/fe5b197f1ab4a004d69c44c3460fc94ed7a4e1d6))
 
-
-
 ## [4.3.2](https://github.com/ocsjs/ocsjs/compare/4.3.1...4.3.2) (2023-04-24)
 
 
 ### Bug Fixes
 
 * **script:** 修复一些显示BUG ([eb4cbc1](https://github.com/ocsjs/ocsjs/commit/eb4cbc1067a97afa4fb81424a9332d393e591982))
-
-
 
 ## [4.3.1](https://github.com/ocsjs/ocsjs/compare/4.3.0...4.3.1) (2023-04-24)
 
@@ -3771,8 +3374,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 添加题库缓存功能 ([38bde15](https://github.com/ocsjs/ocsjs/commit/38bde1561acfc5e1cf2961846d55ae5705b46514))
 * **script:** 添加智慧职教MOOC学院的作业自动答题功能，优化刷课逻辑。 ([e2954f4](https://github.com/ocsjs/ocsjs/commit/e2954f412e726af2b26f153d0cb980c2d8273608))
 
-
-
 ## [4.2.31](https://github.com/ocsjs/ocsjs/compare/4.2.29...4.2.31) (2023-04-20)
 
 
@@ -3780,8 +3381,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 修复超星图片题选择BUG ([93c520c](https://github.com/ocsjs/ocsjs/commit/93c520cfcea739cb12d3d0c11d05065e0f1e947a))
 * **script:** 优化智慧树共享课和校内课的作业和考试 ([c80b08c](https://github.com/ocsjs/ocsjs/commit/c80b08cec8099c335b7a2c0a38cbacf1585f5610))
-
-
 
 ## [4.2.29](https://github.com/ocsjs/ocsjs/compare/4.2.26...4.2.29) (2023-04-20)
 
@@ -3791,8 +3390,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 优化超星繁体字识别，优化http网站下复制粘贴问题 ([f98f2c4](https://github.com/ocsjs/ocsjs/commit/f98f2c4f439f02b6a0ef045c8b9a5f61625d8c8e))
 * **script:** 优化智慧树作业考试文字识别BUG ([317f136](https://github.com/ocsjs/ocsjs/commit/317f136611b4175955f0fe8c646100aac0d925cb))
 * **scripts:** 修复超星倍速提示没有显示的BUG ([ec02677](https://github.com/ocsjs/ocsjs/commit/ec02677a56181b760015e79f9446cbdd2a58b485))
-
-
 
 ## [4.2.26](https://github.com/ocsjs/ocsjs/compare/4.2.15...4.2.26) (2023-04-19)
 
@@ -3819,8 +3416,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **script:** 添加题目冗余字段自定义删除功能 ([198e240](https://github.com/ocsjs/ocsjs/commit/198e2408fa90325731b8eae8e5b8e6e42609d102))
 
-
-
 ## [4.2.15](https://github.com/ocsjs/ocsjs/compare/4.2.11...4.2.15) (2023-04-04)
 
 
@@ -3830,8 +3425,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **script:** 修复搜索结果超时后全部题库都显示超时的BUG ([a11b2a5](https://github.com/ocsjs/ocsjs/commit/a11b2a5fa65bc52aca28dd731c954ee36ded2f6d))
 * **script:** 修复通知和版本日志在有些页面访问不了的BUG ([7fa694a](https://github.com/ocsjs/ocsjs/commit/7fa694ad6cce5b3edc5cbf4c50bfada3b95aa7a7))
 * **script:** 优化全局设置题库检测，增加防抖 ([a1de6ab](https://github.com/ocsjs/ocsjs/commit/a1de6ab38ab8e08313eba3f50572b7d9659e9e59))
-
-
 
 ## [4.2.11](https://github.com/ocsjs/ocsjs/compare/3.13.0...4.2.11) (2023-04-03)
 
@@ -4040,16 +3633,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **core:** 新增超星视频中答题功能 ([3f925cb](https://github.com/ocsjs/ocsjs/commit/3f925cba72910fce0353df421dec75a137f24e4e))
 * **core:** 新增网课视频选项：显示视频进度 ([b6086df](https://github.com/ocsjs/ocsjs/commit/b6086df349fa50434e199c88c8fff6414bed4c14))
 
-
-
 ## [3.12.3](https://github.com/ocsjs/ocsjs/compare/3.12.2...3.12.3) (2022-05-22)
 
 
 ### Bug Fixes
 
 * **core:** 修复误删最大长宽导致的超出页面范围 ([9b0bcd4](https://github.com/ocsjs/ocsjs/commit/9b0bcd4d0f26fb8591950e73563be78a5c3d876d))
-
-
 
 ## [3.12.2](https://github.com/ocsjs/ocsjs/compare/3.12.0...3.12.2) (2022-05-21)
 
@@ -4094,16 +3683,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **core:** 新增userjs未经压缩代码打包 ([42badc8](https://github.com/ocsjs/ocsjs/commit/42badc85967abb2486c3a6895b8ffd8f9155f05a))
 
-
-
 ## [3.10.6](https://github.com/ocsjs/ocsjs/compare/3.10.4...3.10.6) (2022-05-20)
 
 
 ### Bug Fixes
 
 * **core:** 修复题库配置解析器BUG ([3986a49](https://github.com/ocsjs/ocsjs/commit/3986a49a1323bc17f8cca54763586c23f6e03907))
-
-
 
 ## [3.10.4](https://github.com/ocsjs/ocsjs/compare/3.10.2...3.10.4) (2022-05-20)
 
@@ -4114,16 +3699,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **core:** 修复超星考试页面样式问题 ([03fa9be](https://github.com/ocsjs/ocsjs/commit/03fa9bed5e176377e921deffbacf0212ccd85e34))
 * **core:** 修复题库配置BUG ([2b8c939](https://github.com/ocsjs/ocsjs/commit/2b8c9391cecb7aed7e55b47694772feaed2e45fc))
 
-
-
 ## [3.10.2](https://github.com/ocsjs/ocsjs/compare/3.10.1...3.10.2) (2022-05-19)
 
 
 ### Bug Fixes
 
 * **core:** 还原文件，修改 release 执行错误但继续打包发布的BUG ([201ae0f](https://github.com/ocsjs/ocsjs/commit/201ae0f6face34db36c9edffe0e323e744ea0106))
-
-
 
 ## [3.10.1](https://github.com/ocsjs/ocsjs/compare/3.10.0...3.10.1) (2022-05-19)
 
@@ -4143,8 +3724,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * **core:** 新增超星繁体字识别选项 - 字典识别 ([2a241d6](https://github.com/ocsjs/ocsjs/commit/2a241d6fe987316b335e57dd9b8b19be188f1805))
 * **core:** 新增超星强制答题功能 ([e7c4fc0](https://github.com/ocsjs/ocsjs/commit/e7c4fc060c30b341c17fefa0148fde5170069c87))
 
-
-
 ## [3.9.6](https://github.com/ocsjs/ocsjs/compare/3.9.5...3.9.6) (2022-05-16)
 
 
@@ -4159,8 +3738,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **app:** 新增软件自动选择浏览器路径功能 ([eb56f67](https://github.com/ocsjs/ocsjs/commit/eb56f67e6885badcfa252fc716ac6e203560fc2a))
 * **app:** 新增自定义脚本载入路径功能, 路径将托管到官方服务器 ([289cefe](https://github.com/ocsjs/ocsjs/commit/289cefecae8b7c3ed900bba1cb99150438a0a842))
-
-
 
 ## [3.9.5](https://github.com/ocsjs/ocsjs/compare/3.8.0...3.9.5) (2022-05-16)
 
@@ -4192,15 +3769,9 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * + 新增消息提示 + 修复火狐底部版本不显示的BUG  + 优化eslint代码 + 增加文字识别错误提示 + 将原有弹出框修改为消息提示 + 增加API:message ([534bee3](https://github.com/ocsjs/ocsjs/commit/534bee3b6e449b9c725cbdec9efa27979c6545ed))
 * 使用ShadowRoot对脚本进行加固 ([346d9d1](https://github.com/ocsjs/ocsjs/commit/346d9d109499e303704f7a05414631d9c7e3b11c))
 
-
-
 ## [3.7.4](https://github.com/ocsjs/ocsjs/compare/3.7.3...3.7.4) (2022-05-09)
 
-
-
 ## [3.7.3](https://github.com/ocsjs/ocsjs/compare/3.7.2...3.7.3) (2022-05-08)
-
-
 
 ## [3.7.2](https://github.com/ocsjs/ocsjs/compare/3.7.0...3.7.2) (2022-05-07)
 
@@ -4223,8 +3794,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 添加答题等待时间，方便检查或者使用其他答题工具。 ([12f2960](https://github.com/ocsjs/ocsjs/commit/12f2960a47f3eb22cc9bbf91bf49c2ace54ea89e))
 
-
-
 ## [3.6.4](https://github.com/ocsjs/ocsjs/compare/3.6.2...3.6.4) (2022-05-04)
 
 
@@ -4233,16 +3802,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * 深度优化OCR ([a21a8ad](https://github.com/ocsjs/ocsjs/commit/a21a8adf3b209ae5e65aff26c134da2a7b1f0fd2))
 * 修复填空题多个填空不填的BUG ([4a0f031](https://github.com/ocsjs/ocsjs/commit/4a0f031b244a800b1e6ff39d3b1b99160372e66d))
 
-
-
 ## [3.6.2](https://github.com/ocsjs/ocsjs/compare/3.6.1...3.6.2) (2022-04-30)
 
 
 ### Bug Fixes
 
 * 修改 OCR 脚本加载路径, 确保能够访问 work 和 core 脚本 ([9b1544a](https://github.com/ocsjs/ocsjs/commit/9b1544a8e2b002d78471d387e507967e20281020))
-
-
 
 ## [3.6.1](https://github.com/ocsjs/ocsjs/compare/3.6.0...3.6.1) (2022-04-30)
 
@@ -4260,16 +3825,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 新增智慧树共享课考试脚本 ([5ba2022](https://github.com/ocsjs/ocsjs/commit/5ba2022e084f7af9ef01309e7d88f8d42436732a))
 
-
-
 ## [3.5.5](https://github.com/ocsjs/ocsjs/compare/3.5.4...3.5.5) (2022-04-28)
 
 
 ### Bug Fixes
 
 * 适当增大了文本便于识别 ([483d68b](https://github.com/ocsjs/ocsjs/commit/483d68b44720babd1a2f8432661712d869433ad4))
-
-
 
 ## [3.5.4](https://github.com/ocsjs/ocsjs/compare/3.5.3...3.5.4) (2022-04-28)
 
@@ -4278,8 +3839,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 优化OCR空格问题，还有上个版本OCR锁初始化的问题 ([82a84d7](https://github.com/ocsjs/ocsjs/commit/82a84d778aa99849f26fdd87447f41c7bdda72e2))
 
-
-
 ## [3.5.3](https://github.com/ocsjs/ocsjs/compare/3.5.2...3.5.3) (2022-04-28)
 
 
@@ -4287,16 +3846,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 优化 OCR ， 解决题目选项没有识别的BUG ([e534658](https://github.com/ocsjs/ocsjs/commit/e534658665be9863d19fc52ee787f7cad696bdd8))
 
-
-
 ## [3.5.2](https://github.com/ocsjs/ocsjs/compare/3.5.1...3.5.2) (2022-04-27)
 
 
 ### Bug Fixes
 
 * 优化 OCR 加载逻辑 ([9dd69dc](https://github.com/ocsjs/ocsjs/commit/9dd69dce3073b137999c753b50f7fec8ee03a8a2))
-
-
 
 ## [3.5.1](https://github.com/ocsjs/ocsjs/compare/3.5.0...3.5.1) (2022-04-27)
 
@@ -4320,8 +3875,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * 繁体字乱码识别功能 ([ec01cd1](https://github.com/ocsjs/ocsjs/commit/ec01cd168a4f0f4111e7cb6e3c1597b07d7dfd14))
 * 开发智慧树倍速选项 ([83015b7](https://github.com/ocsjs/ocsjs/commit/83015b73bdb0bda4f23af04b3814b8cd7e21d721))
 
-
-
 ## [3.4.5](https://github.com/ocsjs/ocsjs/compare/3.4.4...3.4.5) (2022-04-23)
 
 
@@ -4330,8 +3883,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * 修复软件重命名有时会无效的BUG ([48fb520](https://github.com/ocsjs/ocsjs/commit/48fb520263fabb4740138705bf55d5086e425907))
 * 优化软件启动加载 ([be866d1](https://github.com/ocsjs/ocsjs/commit/be866d1eb966a64aefe5fd95ffaf2c1c53ae76d8))
 
-
-
 ## [3.4.4](https://github.com/ocsjs/ocsjs/compare/3.4.3...3.4.4) (2022-04-22)
 
 
@@ -4339,16 +3890,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 修复提交设置的BUG ([612dccc](https://github.com/ocsjs/ocsjs/commit/612dcccc40bec2871cccf92bb46c2210da76623e))
 
-
-
 ## [3.4.3](https://github.com/ocsjs/ocsjs/compare/3.4.2...3.4.3) (2022-04-21)
 
 
 ### Bug Fixes
 
 * 删除无用的选项：搜题错误时暂停 ([e30446c](https://github.com/ocsjs/ocsjs/commit/e30446c2627e628a8aa1c4bb7843c32734131e80))
-
-
 
 ## [3.4.2](https://github.com/ocsjs/ocsjs/compare/3.4.1...3.4.2) (2022-04-19)
 
@@ -4358,8 +3905,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * 修复软件设置空白的BUG ([f757a3b](https://github.com/ocsjs/ocsjs/commit/f757a3b8ae6233eee6fd187471d866b7ec25028a))
 * 修复自动答题提交设置保存不了的BUG ([fb9bd39](https://github.com/ocsjs/ocsjs/commit/fb9bd394c246b7446173fba0d956431c300b6577))
 * app version upate ([505ce22](https://github.com/ocsjs/ocsjs/commit/505ce22fc11c799da5c22b6f183182ea0b43eb6d))
-
-
 
 ## [3.4.1](https://github.com/ocsjs/ocsjs/compare/3.4.0...3.4.1) (2022-04-17)
 
@@ -4377,8 +3922,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 新增智慧树学分课作业脚本 ([978bf47](https://github.com/ocsjs/ocsjs/commit/978bf47feec507910ae62e0be60a79ffd8d46941))
 
-
-
 ## [3.3.14](https://github.com/ocsjs/ocsjs/compare/3.3.13...3.3.14) (2022-04-15)
 
 
@@ -4386,15 +3929,9 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 修复 release.sh 版本命令 ([652a022](https://github.com/ocsjs/ocsjs/commit/652a022b1f895e0ec848dc0b54f238d4f8192772))
 
-
-
 ## [3.3.13](https://github.com/ocsjs/ocsjs/compare/v3.3.12...3.3.13) (2022-04-15)
 
-
-
 ## [3.3.12](https://github.com/ocsjs/ocsjs/compare/v3.3.11...v3.3.12) (2022-04-13)
-
-
 
 ## [3.3.11](https://github.com/ocsjs/ocsjs/compare/v3.3.10...v3.3.11) (2022-04-13)
 
@@ -4403,8 +3940,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 修复 paste 和 input 共存导致的粘贴BUG ([370e46f](https://github.com/ocsjs/ocsjs/commit/370e46fe3eecffbb5b63c5576dfe6447e79860bd))
 
-
-
 ## [3.3.10](https://github.com/ocsjs/ocsjs/compare/v3.3.9...v3.3.10) (2022-04-13)
 
 
@@ -4412,16 +3947,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 修复不能右键复制粘贴的BUG ([9af5480](https://github.com/ocsjs/ocsjs/commit/9af5480038ba11bd47937bff889ee084c72fb04b))
 
-
-
 ## [3.3.9](https://github.com/ocsjs/ocsjs/compare/v3.3.8...v3.3.9) (2022-04-13)
 
 
 ### Bug Fixes
 
 * 修复上个版本store加载问题 ([48fdc1a](https://github.com/ocsjs/ocsjs/commit/48fdc1a57fbcfa587f2dc42f338249a7b3222985))
-
-
 
 ## [3.3.8](https://github.com/ocsjs/ocsjs/compare/v3.3.7...v3.3.8) (2022-04-13)
 
@@ -4435,8 +3966,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 新增全局存储功能，使用油猴自带API实现。 ([be13a5b](https://github.com/ocsjs/ocsjs/commit/be13a5bd71884ef9f9913a8e2c391da9ecedef4b))
 
-
-
 ## [3.3.7](https://github.com/ocsjs/ocsjs/compare/v3.3.6...v3.3.7) (2022-04-13)
 
 
@@ -4448,8 +3977,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 ### Features
 
 * 删除调试输出 ([a096447](https://github.com/ocsjs/ocsjs/commit/a096447a45573e6bfb05d249aad374e2e56530dd))
-
-
 
 ## [3.3.6](https://github.com/ocsjs/ocsjs/compare/v3.3.5...v3.3.6) (2022-04-13)
 
@@ -4463,8 +3990,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 新增超星 : 屏蔽作业考试填空简答题粘贴限制 功能 ([591971e](https://github.com/ocsjs/ocsjs/commit/591971eea5065b4097e6b24516cb6d5a36497f76))
 
-
-
 ## [3.2.20](https://github.com/ocsjs/ocsjs/compare/v3.2.19...v3.2.20) (2022-04-09)
 
 
@@ -4472,16 +3997,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 延长一点视频暂停后启动的时间，防止超星鬼畜。 ([837d873](https://github.com/ocsjs/ocsjs/commit/837d873d29146de7741e9cfb4b4e988633767551))
 
-
-
 ## [3.3.5](https://github.com/ocsjs/ocsjs/compare/v3.3.4...v3.3.5) (2022-04-13)
 
 
 ### Bug Fixes
 
 * 修复搜索结果 undefined 的 BUG, 修复超星章节测试填空题BUG ([97500c5](https://github.com/ocsjs/ocsjs/commit/97500c591315eb4fdc97b799e77e788ccdf32def))
-
-
 
 ## [3.3.4](https://github.com/ocsjs/ocsjs/compare/v3.3.3...v3.3.4) (2022-04-13)
 
@@ -4491,8 +4012,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * 修复超星考试作业页面不能复制粘贴的BUG ([4c64c00](https://github.com/ocsjs/ocsjs/commit/4c64c009f6bf87ad63d5b7f717daef339782bdc4))
 * 修复上个版本响应式导致的倍速，音量失效的BUG ([5182d02](https://github.com/ocsjs/ocsjs/commit/5182d02d0fc1a9e11f7b7b2bc5ee3e0387c2b74e))
 * 修复智慧树复习模式的BUG，修复已经播放完的视频但没有完成却跳过的BUG ([3cd12a7](https://github.com/ocsjs/ocsjs/commit/3cd12a72312faec10200a1a4bb700fe17e3e3682))
-
-
 
 ## [3.3.3](https://github.com/ocsjs/ocsjs/compare/v3.3.2...v3.3.3) (2022-04-12)
 
@@ -4506,8 +4025,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 新增自动答题答案预览功能 ([29b17e8](https://github.com/ocsjs/ocsjs/commit/29b17e8d055272882aebf672dbf76006f5509fc1))
 
-
-
 ## [3.3.2](https://github.com/ocsjs/ocsjs/compare/v3.3.1...v3.3.2) (2022-04-12)
 
 
@@ -4515,8 +4032,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 修复闯关模式因为刷新太快任务点没有出现导致重复的BUG ([dad5eb3](https://github.com/ocsjs/ocsjs/commit/dad5eb3db14c112e7c8f65c6214402502f2a8764))
 * 修复答题配置输入后会消失的BUG， 新增音量设置 ([34cd585](https://github.com/ocsjs/ocsjs/commit/34cd585203623e606e459fd7761f77001a0b6911))
-
-
 
 ## [3.3.1](https://github.com/ocsjs/ocsjs/compare/v3.3.0...v3.3.1) (2022-04-11)
 
@@ -4537,16 +4052,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * 响应式特性 ([5e21f0a](https://github.com/ocsjs/ocsjs/commit/5e21f0a1c17b1aca8ba22692c6649c6bae397d51))
 * vnode 重构成 tsx , 并且新增数据响应式特性 ([18c5a78](https://github.com/ocsjs/ocsjs/commit/18c5a7836cd11222f8301687fff930b5e93583c0))
 
-
-
 ## [3.2.20](https://github.com/ocsjs/ocsjs/compare/v3.2.19...v3.2.20) (2022-04-09)
 
 
 ### Bug Fixes
 
 * 延长一点视频暂停后启动的时间，防止超星鬼畜。 ([837d873](https://github.com/ocsjs/ocsjs/commit/837d873d29146de7741e9cfb4b4e988633767551))
-
-
 
 ## [3.2.19](https://github.com/ocsjs/ocsjs/compare/v3.2.18...v3.2.19) (2022-04-08)
 
@@ -4555,8 +4066,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 修复切换路线后倍速无效的BUG ([4e3f78b](https://github.com/ocsjs/ocsjs/commit/4e3f78b78f5ae3467d4546fc23d4aba0aa8fda4e))
 
-
-
 ## [3.2.18](https://github.com/ocsjs/ocsjs/compare/v3.2.16...v3.2.18) (2022-04-08)
 
 
@@ -4564,16 +4073,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 新增超星视频路线切换功能 ([8721e48](https://github.com/ocsjs/ocsjs/commit/8721e4895c46393b210a1f707b61f5b7a446ecee))
 
-
-
 ## [3.2.16](https://github.com/ocsjs/ocsjs/compare/v3.2.14...v3.2.16) (2022-04-08)
 
 
 ### Bug Fixes
 
 * 修复快捷键有时候失效的问题 ([0d5df16](https://github.com/ocsjs/ocsjs/commit/0d5df16cbd18936180935d02642cf68faea8c22f))
-
-
 
 ## [3.2.14](https://github.com/ocsjs/ocsjs/compare/v3.2.13...v3.2.14) (2022-04-08)
 
@@ -4583,16 +4088,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * 新增隐藏按钮 ([dce116e](https://github.com/ocsjs/ocsjs/commit/dce116e6f268bffe5ef1e178980c4318b47ea755))
 * 新增ocs快捷键，可重置位置，优化面板初始位置 ([af7d231](https://github.com/ocsjs/ocsjs/commit/af7d231d9af520ace066190981196975a4d08213))
 
-
-
 ## [3.2.13](https://github.com/ocsjs/ocsjs/compare/v3.2.12...v3.2.13) (2022-04-07)
 
 
 ### Features
 
 * 彻底修复超星验证码问题 ([0cf69f2](https://github.com/ocsjs/ocsjs/commit/0cf69f22f070d47ed72cd4c1d5b898b6ad3e2e14))
-
-
 
 ## [3.2.12](https://github.com/ocsjs/ocsjs/compare/v3.2.11...v3.2.12) (2022-04-05)
 
@@ -4601,16 +4102,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 新增超星支持域名 edu.cn ， 修复多个视频播放时，播放完成继续播放的BUG ([959cc9b](https://github.com/ocsjs/ocsjs/commit/959cc9b2b38e6b573823ee5c9976f92089bdc5bb))
 
-
-
 ## [3.2.11](https://github.com/ocsjs/ocsjs/compare/v3.2.10...v3.2.11) (2022-04-04)
 
 
 ### Bug Fixes
 
 * 修改点击间隔 ([176d83e](https://github.com/ocsjs/ocsjs/commit/176d83eaaa210b562ab38458ee15a4969c6b080e))
-
-
 
 ## [3.2.10](https://github.com/ocsjs/ocsjs/compare/v3.2.9...v3.2.10) (2022-04-04)
 
@@ -4619,16 +4116,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 继续优化答题问题 ([2dfd14d](https://github.com/ocsjs/ocsjs/commit/2dfd14d57e195615a257ac21b0db6fa167714768))
 
-
-
 ## [3.2.9](https://github.com/ocsjs/ocsjs/compare/v3.2.8...v3.2.9) (2022-04-04)
 
 
 ### Bug Fixes
 
 * 修复超星重复暂停的BUG ([c5c7681](https://github.com/ocsjs/ocsjs/commit/c5c768176e53c7266c9e90b97ec351943627143a))
-
-
 
 ## [3.2.8](https://github.com/ocsjs/ocsjs/compare/v3.2.7...v3.2.8) (2022-04-04)
 
@@ -4637,16 +4130,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 新增解除右键，复制粘贴限制的功能， 修复超星播放视频重复卡死的BUG ([fe9b59a](https://github.com/ocsjs/ocsjs/commit/fe9b59ac28baded93f30539daf262a18870fedf0))
 
-
-
 ## [3.2.7](https://github.com/ocsjs/ocsjs/compare/v3.2.6...v3.2.7) (2022-04-04)
 
 
 ### Features
 
 * 答案判断优化 ([801e4f3](https://github.com/ocsjs/ocsjs/commit/801e4f3a0ffe66c6979833bae113f868bbba3f38))
-
-
 
 ## [3.2.6](https://github.com/ocsjs/ocsjs/compare/v3.2.5...v3.2.6) (2022-04-03)
 
@@ -4662,8 +4151,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * 新增 common 包 ， 修复脚本执行BUG ， 修复通知 ， 新增打包脚本 scripts 文件夹 ([0831102](https://github.com/ocsjs/ocsjs/commit/083110233cc5462ed5d7d2c44bfc7141f9c8f9e8))
 * aPP版本更新 1.2.0 ([4ebd3cb](https://github.com/ocsjs/ocsjs/commit/4ebd3cbdc5775c7c4f60fd6c00f621297fed7d00))
 
-
-
 ## [3.2.5](https://github.com/ocsjs/ocsjs/compare/v3.2.4...v3.2.5) (2022-04-01)
 
 
@@ -4677,8 +4164,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 自动更新功能， scripts 分包 ， 浏览器端修改为 core 文件夹 ([f536614](https://github.com/ocsjs/ocsjs/commit/f53661497d92911c4daea12ae2936471169b3e5a))
 
-
-
 ## [3.2.4](https://github.com/ocsjs/ocsjs/compare/v3.2.3...v3.2.4) (2022-03-31)
 
 
@@ -4687,8 +4172,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 * 修复上个版本视频跳过问题 ([1719bbd](https://github.com/ocsjs/ocsjs/commit/1719bbdfba8cc21bb10cad8c16ec7ae6127ae6af))
 * 修复油猴脚本更新BUG ([fd043dd](https://github.com/ocsjs/ocsjs/commit/fd043ddc3a6d9d3a3863c158379d7e1afd37a1d6))
 
-
-
 ## [3.2.3](https://github.com/ocsjs/ocsjs/compare/v3.2.2...v3.2.3) (2022-03-30)
 
 
@@ -4696,16 +4179,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 添加任务点是否完成检测，不重复执行已完成任务点， 修复判断题不选择的BUG ([dbc1a86](https://github.com/ocsjs/ocsjs/commit/dbc1a86c5793cecfbd5521ee24d4373da3b3ee5e))
 
-
-
 ## [3.2.2](https://github.com/ocsjs/ocsjs/compare/v3.2.1...v3.2.2) (2022-03-27)
 
 
 ### Features
 
 * 添加智慧树学分课脚本 ([37b112a](https://github.com/ocsjs/ocsjs/commit/37b112ae8f1488b4b07ce4a986ac798df8d0bd9e))
-
-
 
 ## [3.2.1](https://github.com/ocsjs/ocsjs/compare/3.2.0...v3.2.1) (2022-03-27)
 
@@ -4723,16 +4202,12 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * **app:** 软件更新，支持超星学习作业考试，支持脚本自动更新 ([f500119](https://github.com/ocsjs/ocsjs/commit/f500119bed4d05d775b635de672c3b3e16e5a363))
 
-
-
 ## [3.1.11](https://github.com/ocsjs/ocsjs/compare/v3.1.10...v3.1.11) (2022-03-26)
 
 
 ### Features
 
 * 更新软件，加载时自动更新ocs脚本 ([e16d954](https://github.com/ocsjs/ocsjs/commit/e16d954ff5bb4a084fa4dd6ff4e6dc6b9643f483))
-
-
 
 ## [3.1.10](https://github.com/ocsjs/ocsjs/compare/v3.1.9...v3.1.10) (2022-03-26)
 
@@ -4741,11 +4216,7 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 
 * 修复脚本只能在油猴环境下执行的BUG ([4f081c9](https://github.com/ocsjs/ocsjs/commit/4f081c90ee20e67a7f4e2afb43098e0c4308201e))
 
-
-
 ## [3.1.9](https://github.com/ocsjs/ocsjs/compare/v3.1.8...v3.1.9) (2022-03-26)
-
-
 
 ## [3.1.8](https://github.com/ocsjs/ocsjs/compare/v3.1.7...v3.1.8) (2022-03-26)
 
@@ -4753,8 +4224,6 @@ OCS Plus 首个独立发布版本，基于 OCS 5.2.3 扩展。
 ### Bug Fixes
 
 * 修改答案结果判断bug ([a2808d0](https://github.com/ocsjs/ocsjs/commit/a2808d09b6ffa37376b25682cc4c8cd1cf0be5d7))
-
-
 
 ## [3.1.7](https://github.com/ocsjs/ocsjs/compare/3.0.0-beta.9...v3.1.7) (2022-03-25)
 

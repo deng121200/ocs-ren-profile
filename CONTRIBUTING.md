@@ -5,8 +5,7 @@
 | 改动 | 目标 |
 | --- | --- |
 | 功能、修复、测试、文档 | 从 `main` 开 `codex/<主题>` 分支，向 `main` 提 PR |
-| 同步官方 OCS | `tools/sync-upstream.ps1` 建 `codex/sync-upstream-<版本>` 分支，向 `main` 提 PR |
-| AI 自优化循环 | 自动建 `codex/ai-<日期>-<序号>` 分支，产出草稿 PR |
+| 同步官方 OCS | `tools/sync-upstream.ps1` 建 `codex/sync-upstream-<版本>` 分支，向 `main` 提 PR（手动触发，不自动跟进） |
 
 `main` 只接受通过验证与人工审核的改动。不要强推或重写 `main`。
 

@@ -9,7 +9,7 @@
 
 先启用 Tampermonkey（油猴）或脚本猫。
 
-**安装地址**（发布后可用）
+**安装地址**
 
 ```text
 https://github.com/deng121200/ocs-ren-profile/releases/latest/download/ocs.user.js
@@ -33,7 +33,7 @@ https://github.com/deng121200/ocs-ren-profile/releases/latest/download/ocs.user.
 | 字体特征表、通知、图标 | 自托管在本仓库 `public/`，上游 CDN 作为回退 | 上游 `cdn.ocsjs.com` |
 | 同页共存保护 | 启动时检测同页是否已有 OCS Plus / 官方 OCS，询问后决定是否运行 | 无 |
 | 上游同步 | 按需同步，PR 人工审核 | 镜像分支 + beta 流程 |
-| 私有镜像 | `deng121200/ocs-ren-profile-mirror`（备份） | 无 |
+| 私有镜像 | `deng121200/ocs-ren-profile-mirror`（需要时手动备份） | 无 |
 
 存储按脚本隔离（油猴的 `GM_*` 按 `@name` + `@namespace` 分开），两个脚本可以同时装在同一个浏览器里，
 配置和题库互不干扰。**但同一个页面不要同时运行两个脚本**：OCS Ren 启动时会检测，发现冲突会弹窗让你选。
@@ -68,19 +68,10 @@ node tools/verify-assets.mjs   # 校验自托管资源（--offline 只查本地�
 
 ## 维护
 
-- [维护约定](docs/maintaining-fork.md)：分支、发布、上游同步、镜像、AI 循环。
+- [维护约定](docs/maintaining-fork.md)：分支、发布、上游同步、备份。
 - [参与开发](CONTRIBUTING.md)
 
-### 仓库密钥
-
-两个密钥只存在仓库的 Actions secrets 里，不写进代码。配置后镜像同步与 AI 循环才会生效：
-
-| 名称 | 用途 |
-| --- | --- |
-| `OPENAI_API_KEY` | AI 循环调用模型（未配置时整轮跳过） |
-| `MIRROR_REPO_TOKEN` | 同步私有镜像，需对 `deng121200/ocs-ren-profile-mirror` 有 contents: write |
-
-配置位置：仓库 Settings → Secrets and variables → Actions → New repository secret。
+仓库不主动更新，没有定时任务：改动只来自收到的反馈或维护者自己的决定。
 
 ## 致谢与许可
 
