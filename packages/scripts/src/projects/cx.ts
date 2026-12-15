@@ -2529,7 +2529,8 @@ const JobRunner = {
 		CORSUtils.pinWorkPanel();
 
 		const chapterTestTaskQuestionTitleTransform = (
-			titles: (HTMLElement | undefined)[]
+			titles: (HTMLElement | undefined)[],
+			root?: HTMLElement
 		): { text: string; images: string[] } => {
 			const images: string[] = [];
 			const removed = removeRedundantWords(
@@ -2562,11 +2563,13 @@ const JobRunner = {
 				.replace(/\(..题, \d+\.\d+分\)/, '')
 				.replace(/[[(【（](..题|名词解释|完形填空|阅读理解)[\])】）]/, '')
 				.trim();
-			return { text, images };
+			/** 题组子题题干单独拼入：题组标题只有作答指令，不含各小题题目 */
+			const stems = root ? collectGroupSubQuestionStems(root, images) : '';
+			return { text: stems ? text + '\n' + stems : text, images };
 		};
 		/** 仅供 simplifyWorkResult 等只需文本的调用方使用 */
-		const chapterTestTaskQuestionTitleText = (titles: (HTMLElement | undefined)[]) =>
-			chapterTestTaskQuestionTitleTransform(titles).text;
+		const chapterTestTaskQuestionTitleText = (titles: (HTMLElement | undefined)[], root?: HTMLElement) =>
+			chapterTestTaskQuestionTitleTransform(titles, root).text;
 
 		/** 新建答题器 */
 		const worker = new OCSWorker({
@@ -2591,13 +2594,15 @@ const JobRunner = {
 				options: 'ul li .after,ul li textarea,ul textarea,ul li label:not(.before)',
 				type: 'input[id^="answertype"]',
 				lineSelectBox: '.thirdUlList .dept_select',
-				commonOptionsSelectBoxs: '.commonTm .B-answerCon'
+				commonOptionsSelectBoxs: '.commonTm .B-answerCon',
+				/** 听力题子题（题型码 19），每个子题一个选项组 */
+				listeningItems: '.readComprehensionQues .readCompreHensionItem'
 			},
 			thread: thread ?? 1,
 			answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
 			/** 默认搜题方法构造器 */
 			answerer: createCommonAnswerer({
-				titleTransform: (elements, ctx) => chapterTestTaskQuestionTitleTransform(elements.title),
+				titleTransform: (elements, ctx) => chapterTestTaskQuestionTitleTransform(elements.title, ctx?.root),
 				bankMatch: (ctx, infos) => {
 					if (String(ctx.type) === 'common_options') {
 						const boxes = ctx.elements.commonOptionsSelectBoxs;
@@ -2607,6 +2612,14 @@ const JobRunner = {
 							(answer, index) => !!getCXSharedOption(boxes[index], answer),
 							true
 						);
+					}
+					if (String(ctx.type) === 'listening') {
+						const items = (ctx.elements.listeningItems || []) as HTMLElement[];
+						return matchBankSelections(infos, items.length, (answer, index) => {
+							const letters = getGroupOptionLetters(answer);
+							const { options } = getGroupItemOptions(items[index]);
+							return letters.length > 0 && letters.every((letter) => options.has(letter));
+						});
 					}
 					if (String(ctx.type) !== 'line') return;
 					const boxes = ctx.elements.lineSelectBox;
@@ -2623,6 +2636,12 @@ const JobRunner = {
 					const type = getQuestionType(readCXQuestionTypeCode(elements.type as HTMLInputElement[])) || 'unknown';
 					ctx.type = type as any;
 					if (type === 'completion') return '';
+					/** 听力题子题选项按小题分组，避免题库与 AI 把所有小题选项混成一份 */
+					if (type === 'listening') {
+						const groupImages: string[] = [];
+						const groupText = buildGroupOptionsText((ctx.elements.listeningItems ?? []) as HTMLElement[], groupImages);
+						if (groupText) return { text: groupText, images: groupImages };
+					}
 					const optResults = (ctx.elements.options ?? []).filter(Boolean).map((o: any) => extractTextWithImages(o));
 					return {
 						text: optResults.map((r) => r.text).join('\n'),
@@ -2736,6 +2755,11 @@ const JobRunner = {
 						}
 					}
 				}
+				// 听力题（题型码 19）：子题选项只能通过页面 addChoice 写入，不能复用 saveSingleSelect
+				// 仅在确认为听力题且存在题组结构时处理，其余情况保持原有「无法识别题型」行为
+				else if (type === 'listening' && elements.listeningItems?.length) {
+					return listeningHandle(searchInfos, elements.listeningItems as HTMLElement[], ctx.answerSeparators);
+				}
 
 				return { finish: false };
 			},
@@ -2743,7 +2767,7 @@ const JobRunner = {
 			/** 元素准备完毕后回调（仅一次）：填充全部题目，面板立即显示全部题目 */
 			async onResultsInit(_curr, _index, res) {
 				await CommonProject.scripts.workResults.methods.fillAll(
-					res.map((r, i) => simplifyWorkResult(r, chapterTestTaskQuestionTitleText, i))
+					res.map((r, i) => simplifyWorkResult(r, (titles) => chapterTestTaskQuestionTitleText(titles, r.ctx?.root), i))
 				);
 			},
 
@@ -2751,7 +2775,7 @@ const JobRunner = {
 			async onResultsUpdate(curr, index, res) {
 				await CommonProject.scripts.workResults.methods.update(
 					index,
-					simplifyWorkResult(curr, chapterTestTaskQuestionTitleText, index)
+					simplifyWorkResult(curr, (titles) => chapterTestTaskQuestionTitleText(titles, curr.ctx?.root), index)
 				);
 
 				// 没有完成时随机作答
@@ -2950,11 +2974,24 @@ function getCXSharedOption(box: HTMLElement, answer: string): HTMLElement | unde
  * 11 连线题
  * 14 完形填空
  * 15 阅读理解
+ * 19 听力题（题组结构与阅读理解一致，子题位于 .readComprehensionQues 内）
  * 20 共用选项题
+ *
+ * 注意：本函数会被测试用 AST 单独提取执行，必须保持自包含，不可依赖模块内其他导入。
  */
 function getQuestionType(
 	val: number
-): 'single' | 'multiple' | 'judgement' | 'completion' | 'line' | 'fill' | 'reader' | 'common_options' | undefined {
+):
+	| 'single'
+	| 'multiple'
+	| 'judgement'
+	| 'completion'
+	| 'line'
+	| 'fill'
+	| 'reader'
+	| 'listening'
+	| 'common_options'
+	| undefined {
 	return val === 0
 		? 'single'
 		: val === 1
@@ -2969,6 +3006,8 @@ function getQuestionType(
 		? 'fill'
 		: val === 15
 		? 'reader'
+		: val === 19
+		? 'listening'
 		: val === 20
 		? 'common_options'
 		: undefined;
@@ -2994,6 +3033,149 @@ async function readerAndFillHandle(searchInfos: SearchInformation[], list: HTMLE
 			}
 
 			return { finish: true };
+		}
+	}
+
+	return { finish: false };
+}
+
+/**
+ * 题组（听力题/阅读理解）子题题干：题组标题只有作答指令，各小题题目需单独拼入，
+ * 否则题库与 AI 搜题拿不到题目内容。图片并入题干图片列表。
+ */
+function collectGroupSubQuestionStems(root: HTMLElement, images: string[]) {
+	const stems: string[] = [];
+	$qsa(root, '.readComprehensionQues .readCompreHensionItem').forEach((item, index) => {
+		const stemEl = $qs<HTMLElement>(item, '.clear > .clearfix');
+		if (!stemEl) return;
+		const extracted = extractTextWithImages(stemEl);
+		images.push(...extracted.images);
+		const text = extracted.text.replace(/\s+/g, ' ').trim();
+		if (text) stems.push(`(${index + 1}) ${text}`);
+	});
+	return stems.join('\n');
+}
+
+/**
+ * 题组子题选项文本：按小题顺序输出「(序号) A. 选项」，使题库与 AI 能对应到具体小题。
+ * 题干已由 collectGroupSubQuestionStems 拼入标题，此处不重复。
+ */
+function buildGroupOptionsText(items: HTMLElement[], images: string[]) {
+	const blocks: string[] = [];
+	items.forEach((item, index) => {
+		const { options } = getGroupItemOptions(item);
+		const lines: string[] = [];
+		options.forEach((li, letter) => {
+			const textEl = $qs<HTMLElement>(li, 'a.after') ?? li;
+			const extracted = extractTextWithImages(textEl);
+			images.push(...extracted.images);
+			lines.push(`${letter}. ${extracted.text.replace(/\s+/g, ' ').trim()}`);
+		});
+		if (lines.length) blocks.push(`(${index + 1})\n${lines.join('\n')}`);
+	});
+	return blocks.join('\n');
+}
+
+/**
+ * 读取题组子题的选项组：章节测验子题不含 span.saveSingleSelect，
+ * 选项字母取自 span.num_option[data] / span.num_option_dx[data]，点击 li 才会写入答案。
+ */
+function getGroupItemOptions(item: HTMLElement | undefined) {
+	const list = item ? $qs<HTMLElement>(item, 'ul[class*="readingItem"]') : undefined;
+	const options = new Map<string, HTMLElement>();
+	if (list) {
+		$qsa<HTMLElement>(list, 'li').forEach((li) => {
+			const letter = $qs(li, 'span.num_option[data], span.num_option_dx[data]')?.getAttribute('data');
+			if (letter && !options.has(letter)) options.set(letter, li);
+		});
+	}
+	return { list, qtype: list?.getAttribute('qtype') ?? '', options };
+}
+
+/** 题组子题答案字母：兼容全角字母与多选合并答案（如 "AC"），非纯字母视为无法匹配 */
+function getGroupOptionLetters(answer: string) {
+	const normalized = answer
+		.trim()
+		.replace(/[Ａ-Ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+		.toUpperCase();
+	return /^[A-Z]+$/.test(normalized) ? [...normalized] : [];
+}
+
+/**
+ * 听力题等题组处理器（题型码 19 等）。
+ *
+ * 与 readerAndFillHandle 的差异：章节测验的题组子题不含 span.saveSingleSelect，
+ * 必须点击 li 触发页面 addChoice / addMultipleChoice 才能写入隐藏答案框。
+ * 仅处理选项型子题（ul qtype 0 单选 / 1 多选），其余子题类型保持未作答。
+ */
+async function listeningHandle(searchInfos: SearchInformation[], items: HTMLElement[], answerSeparators?: string[]) {
+	if (items.length === 0) return { finish: false };
+
+	const groups = items.map((item) => getGroupItemOptions(item));
+
+	/** 仅支持选项型子题，其余子题类型无法安全作答 */
+	if (groups.some(({ list, qtype, options }) => !list || options.size === 0 || (qtype !== '0' && qtype !== '1'))) {
+		return { finish: false };
+	}
+
+	const isSelected = (li: HTMLElement) =>
+		$qsa(li, '.num_option, .num_option_dx').some(
+			(el) => el.classList.contains('check_answer') || el.classList.contains('check_answer_dx')
+		);
+
+	/** AI 原生答案保持数组边界；题库答案按分隔符拆分或多结果逐条对应 */
+	const answerGroupsOf = (info: SearchInformation): string[][] => {
+		/** 注意：不可命名为 groups，会遮蔽外层的子题选项组 */
+		const candidates: string[][] = [];
+		for (const result of info.results) {
+			const data = result.extra_data as { ai_native?: boolean; answers?: unknown } | undefined;
+			if (data?.ai_native && Array.isArray(data.answers) && data.answers.every((a) => typeof a === 'string')) {
+				candidates.push(data.answers as string[]);
+			}
+		}
+		candidates.push(
+			info.results.length === 1
+				? splitAnswer(info.results[0].answer, answerSeparators)
+				: info.results.map((res) => res.answer)
+		);
+		/**
+		 * 兜底：AI 对未知题型可能把各子题答案合并成一个纯字母串（如 5 个子题返回 "BACDA"）。
+		 * 仅在字母数与子题数一致、且每个字母都对应单选子题的选项时采用，避免误填。
+		 */
+		for (const result of info.results) {
+			const letters = getGroupOptionLetters(result.answer);
+			if (letters.length !== items.length) continue;
+			if (letters.some((letter, index) => groups[index].qtype !== '0' || !groups[index].options.has(letter))) continue;
+			candidates.push(letters);
+		}
+		return candidates;
+	};
+
+	for (const info of searchInfos) {
+		for (const answers of answerGroupsOf(info)) {
+			if (answers.length !== items.length) continue;
+			const letters = answers.map((answer) => getGroupOptionLetters(answer));
+			/** 答案必须能在对应子题定位到选项，否则视为答案与题目不匹配 */
+			if (
+				letters.some((group, index) => group.length === 0 || group.some((letter) => !groups[index].options.has(letter)))
+			) {
+				continue;
+			}
+
+			for (let index = 0; index < items.length; index++) {
+				for (const letter of letters[index]) {
+					const li = groups[index].options.get(letter)!;
+					/** addChoice 为切换语义，已选中的选项再次点击会被取消 */
+					if (isSelected(li)) continue;
+					li.click();
+					await $.sleep(200);
+				}
+			}
+
+			/** 点击必须真实生效，避免误报完成 */
+			if (items.every((item) => $qsa(item, '.check_answer, .check_answer_dx').length > 0)) {
+				return { finish: true };
+			}
 		}
 	}
 
