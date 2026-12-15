@@ -71,6 +71,17 @@ node tools/verify-assets.mjs   # 校验自托管资源（--offline 只查本地�
 - [维护约定](docs/maintaining-fork.md)：分支、发布、上游同步、镜像、AI 循环。
 - [参与开发](CONTRIBUTING.md)
 
+### 仓库密钥
+
+两个密钥只存在仓库的 Actions secrets 里，不写进代码。配置后镜像同步与 AI 循环才会生效：
+
+| 名称 | 用途 |
+| --- | --- |
+| `OPENAI_API_KEY` | AI 循环调用模型（未配置时整轮跳过） |
+| `MIRROR_REPO_TOKEN` | 同步私有镜像，需对 `deng121200/ocs-ren-profile-mirror` 有 contents: write |
+
+配置位置：仓库 Settings → Secrets and variables → Actions → New repository secret。
+
 ## 致谢与许可
 
 由 [deng121200](https://github.com/deng121200) 维护，基于
