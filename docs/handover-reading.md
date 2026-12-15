@@ -66,49 +66,79 @@ root 缺失安全返回、子题请求携带材料与该子题题干、仅材料
 
 回归：`npm test` 全量退出码 0，`lint:check` / `tsc:check` / ESLint 全绿。
 
-## 5. ⚠️ 未验证项：真机 DOM 结构
+## 5. ✅ 真机采集结论（2026-12-16）
 
-**这是本次交付最大的未决风险。**
+**已采集**：《高职英语一》2.4 Reading / 3.5 Translation 的章节测验真实 DOM，
+通过 CDP `Runtime.evaluate` 在主世界读取嵌套 iframe（学习页 → work 模块 → 题目页）。
 
-本地 `.scratch` 下全部 HTML 中只有 `probe-workApi.html` 含真实章节测验，题型码清一色 `19`，
-**没有任何阅读理解（15）的 DOM 样本**。`tests/cx-reading.test.ts` 的 fixture 是依据
-听力题真实样本 + 上游 ocsjs 章节 reader 分支**推断构造**的，未经验证。
+### 5.1 实现假设全部成立
 
-推断依据：
+| 假设 | 真机结果 |
+| --- | --- |
+| 题组容器 `.readComprehensionQues` | ✅ 存在 |
+| 子题 `.readCompreHensionItem` | ✅ 存在 |
+| 子题选项 `ul[class*="readingItem"]` | ✅ `Cy_ulTop choice Zy_ulTop readingItem406674982` |
+| 选项字母 `span.num_option[data]` | ✅ `data="A"` |
+| 点击载体 `li[onclick]` | ✅ `addChoice(this);`（非上游的 `a/label`） |
+| 无 `span.saveSingleSelect` | ✅ 确认，不能复用 `readerAndFillHandle` |
+| `input[name="readCompreHension-childType"]` | ✅ `value="0"` |
 
-- `cx-question-type.ts` 注释载明「19 听力题：题组结构与阅读理解一致」
-- 上游 ocsjs 章节 reader 分支同样取 `.readCompreHensionItem`，子题题型读 `input[name="readCompreHension-childType"]`——该 input 在现有听力题样本中即存在
+### 5.2 发现并修复的两个真实缺陷
 
-**若真机结构不符，需同时修正 `getGroupPassage` 与测试 fixture。** 具体待验证点：
+**缺陷一：简答题子题让整组失败**
 
-1. 材料原文的实际容器（是否在 `.readComprehensionQues` 内、是否隔着 `.readcomprehension_content`）
-2. 子题选项 `ul` 的 `qtype` 与字母载体（`span.num_option[data]` / `span.num_option_dx[data]`）
-3. `li` 的 `onclick` 是否同为 `addChoice`（上游对 reader 是点 `a/label`，与听力题不同）
-4. 选中态 class 是否同为 `check_answer` / `check_answer_dx`
-5. 是否存在非选项型子题（填空/判断）
+真机第 3 题的 3 个子题是**简答题**（`ul` 的 `qtype="4"`、`Zy_ulTk` 类名、无 `li[onclick]`、无 `num_option`）。
+原实现「任一子题非选项型 → 整组 `finish: false`」会让该题完成率 0%，章节仍被判「无任务」跳过——等于没修。
 
-### 采集方法
+修正：`groupHandle` 新增 `answerable(index)` 判定，只处理可作答子题，不可作答的保持未作答；
+完成判定 `isAllAnswerableFilled()` 只统计可作答子题。
 
-沿用 `docs/handover-listening-random.md` 第 6 节的成熟做法：
+**听力题保持 v1.0.1 已发布行为**：其真机结构不存在非选项型子题，整组失败是防止误填的安全兜底，
+因此 `kind === 'listening'` 时仍整组失败。这是为了不影响已验证稳定的交付。
 
-- 需手动把 `dist/ocs.user.js` 导入脚本猫（后台页被浏览器安全策略拦截，无法自动化安装）
-- 用 CDP `Runtime.evaluate` 在**主世界**读 DOM（`playwright.evaluate` 在只读隔离世界，跨源 iframe 的 `contentDocument` 为 `null`）
-- 导航前先 `Debugger.enable`；页面 20–40 秒后自动跳下一节，采样须每 0.5 秒且导航后立即开始
-- 用户脚本的 `$console` 只写日志面板，不写浏览器控制台
-- 判断脚本是否运行看 `customElements.get('search-infos-element')` 与 `tab.dev.logs()` 的 `Script.onstart`
+**缺陷二：阅读材料原文不在测验页内**
 
-### 真机断言（5 条全过才算验收）
+`getGroupPassage` 在真机上返回**空字符串**（`passageLen: 0`）。
+原因：超星章节测验页只含题目，阅读材料原文在**上一节学习页正文区**，不在 `.readComprehensionQues` 内。
+题组标题里只有作答指令（如「Choose the best translation for the following expressions.」）。
+
+影响：子题级 AI 请求拿不到阅读材料，只能凭子题题干与选项作答。
+这与「带材料原文」的设计意图不符，但**无法在测验页内修复**——材料根本不在该页面。
+子题题干本身通常自足（如「What metaphor does Steve Jobs use…」，选项含完整信息），
+AI 仍可作答；`getGroupPassage` 保留作为兜底（若未来超星把材料并入测验页即可生效）。
+
+### 5.3 真机数据
+
+- 2.4 Reading「Comprehension」：3 题 = 1 填空题（`type=2`）+ 2 阅读理解（`type=15`），阅读理解共 5 个子题
+- 3.5 Translation：2 道阅读理解（`type=15`），共 8 个子题，全部为选项型（`childType=0`、`qtype=0`）
+
+### 5.4 仍未完成：脚本实际作答验证
+
+脚本已注入测验页（`customElements.get('search-infos-element')` 已注册），但**面板未挂载**——
+章节测验需用户在 OCS 面板手动开启答题。因此以下断言**尚未实测**：
 
 1. 题型 15 被识别并路由到题组分支
-2. 全部子题选中、隐藏答案框有值
-3. 有题干的子题走 AI 而非随机（搜题结果数 = 1 组级 + N 子题级）
+2. 全部可作答子题选中、隐藏答案框有值
+3. 有题干的子题走 AI 而非随机
 4. 完成率 100% 并提交
 5. 练习变已完成、未完成数归零
 
-## 6. 非选项型子题策略
+**验收前仍需手动在测验页开启 OCS 答题并观察上述 5 条。**
 
-沿用听力题现状：**任一子题非选项型（`qtype` 非 0/1 或无选项组）→ 整组 `finish: false`**。
+### 5.5 采集踩坑（补充）
 
-这意味着含非选项型子题的阅读理解章节仍会被跳过。之所以没有改成「跳过该子题、其余照常完成」，
-是因为该项在计划阶段明确留待真机采集后再定——**当前无样本，无法判断这样做是否会误填**。
-若真机出现此类题型，需重新评估。
+- 章节测验在**三层嵌套 iframe** 内：学习页 `#iframe` → `iframe[src*=modules/work/index.html]` → 题目页 iframe。
+  `playwright.evaluate` 在隔离世界读不到跨源 iframe，必须用 CDP 主世界逐层 `contentDocument` 下钻。
+- 超星**自动学习会不断跳转章节**（20–40 秒），采样必须紧跟导航；跳走后需重新定位。
+- 目录页 `toOld()` 定义在跨源 iframe 内，外层与 Playwright 均无法直接调用；点击目录项会被自动学习拉回当前进度章节。
+- 测验页 URL 含 `enc`，与章节绑定；跨章节复用同一个 `enc` 会返回「温馨提示 [3003] 没有此页面访问权限」。
+
+## 6. 非选项型子题策略（已定）
+
+**阅读理解**：跳过不可作答子题（简答题 `qtype=4`、缺选项组），其余子题正常作答。
+只有当**全部**子题都不可作答时才返回 `finish: false`。
+
+**听力题**：保持 v1.0.1 已发布行为——任一子题非选项型即整组 `finish: false`。
+
+原因：听力题真机结构不存在非选项型子题，该分支是防止误填的安全兜底；
+阅读理解真机存在简答题子题，整组失败会让章节被跳过。

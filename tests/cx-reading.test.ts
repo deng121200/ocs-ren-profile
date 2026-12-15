@@ -573,20 +573,40 @@ async function main() {
 			);
 		});
 
-		await test('非选项型子题保持未作答，不误报完成', async () => {
+		await test('非选项型子题不阻塞整组，其余子题正常作答', async () => {
 			const { items, answers } = mountFixture();
-			items[0].querySelector('ul')!.setAttribute('qtype', '2');
+			items[0].querySelector('ul')!.setAttribute('qtype', '4');
 			const result = await helpers.groupHandle([], items, ['#'], 'reader');
-			assert.equal(result.finish, false, '含非选项型子题时不误报完成');
+			assert.equal(result.finish, true, '不可作答子题不得让整组失败，否则完成率 0% 会导致章节被跳过');
+			assert.equal(answers()[0], '', '非选项型子题保持未作答，不乱填');
+			assert.ok(answers()[1], '其余子题照常作答');
+		});
+
+		await test('全部子题都不可作答时返回未完成', async () => {
+			const { items, answers } = mountFixture();
+			items.forEach((item) => item.querySelector('ul')!.setAttribute('qtype', '4'));
+			const result = await helpers.groupHandle([], items, ['#'], 'reader');
+			assert.equal(result.finish, false, '没有任何可作答子题时不误报完成');
 			assert.deepEqual([...answers()], ['', ''], '不填写任何答案');
 		});
 
-		await test('缺少选项组的子题不填写', async () => {
+		await test('组级答案不因不可作答子题而整组失效', async () => {
+			const { items, answers } = mountFixture();
+			items[0].querySelector('ul')!.setAttribute('qtype', '4');
+			const infos = [{ name: 'bank', results: [{ question: 'q', answer: 'A#B' }] }];
+			const result = await helpers.groupHandle(infos, items, ['#'], 'reader');
+			assert.equal(result.finish, true);
+			assert.equal(answers()[0], '', '不可作答子题不填');
+			assert.equal(answers()[1], 'B', '可作答子题按组级答案填入');
+		});
+
+		await test('缺少选项组的子题不阻塞整组', async () => {
 			const { items, answers } = mountFixture();
 			items[1].querySelector('ul')!.remove();
 			const result = await helpers.groupHandle([], items, ['#'], 'reader');
-			assert.equal(result.finish, false);
-			assert.deepEqual([...answers()], ['', ''], '不填写任何答案');
+			assert.equal(result.finish, true, '缺选项组的子题不得让整组失败');
+			assert.equal(answers()[1], '', '缺选项组的子题保持未作答');
+			assert.ok(answers()[0], '其余子题照常作答');
 		});
 
 		await test('重复运行不取消已选中的选项', async () => {

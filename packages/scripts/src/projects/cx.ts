@@ -3304,10 +3304,27 @@ async function groupHandle(
 
 	const groups = items.map((item) => getGroupItemOptions(item));
 
-	/** 仅支持选项型子题，其余子题类型无法安全作答 */
-	if (groups.some(({ list, qtype, options }) => !list || options.size === 0 || (qtype !== '0' && qtype !== '1'))) {
+	const answerable = (index: number) => {
+		const { list, qtype, options } = groups[index];
+		return !!list && options.size > 0 && (qtype === '0' || qtype === '1');
+	};
+
+	/**
+	 * 听力题保持 v1.0.1 已发布行为：任一子题非选项型就整组不作答。
+	 * 其真机结构不存在非选项型子题，这是防止误填的安全兜底。
+	 *
+	 * 阅读理解则允许跳过不可作答子题：真机存在简答题子题（qtype 4，无选项、无 addChoice），
+	 * 整组返回 finish:false 会让完成率 0%，章节仍被判「无任务」而跳过，等于没修。
+	 */
+	if (kind === 'listening' && groups.some((_, index) => !answerable(index))) {
 		return { finish: false };
 	}
+	if (!groups.some((_, index) => answerable(index))) return { finish: false };
+
+	const isItemAnswered = (index: number) => $qsa(items[index], '.check_answer, .check_answer_dx').length > 0;
+
+	/** 全部可作答子题都已写入选中项；不可作答子题不参与判定 */
+	const isAllAnswerableFilled = () => groups.every((_, index) => !answerable(index) || isItemAnswered(index));
 
 	const isSelected = (li: HTMLElement) =>
 		$qsa(li, '.num_option, .num_option_dx').some(
@@ -3348,14 +3365,18 @@ async function groupHandle(
 		for (const answers of answerGroupsOf(info)) {
 			if (answers.length !== items.length) continue;
 			const letters = answers.map((answer) => getGroupOptionLetters(answer));
-			/** 答案必须能在对应子题定位到选项，否则视为答案与题目不匹配 */
+			/** 答案必须能在对应子题定位到选项，否则视为答案与题目不匹配；不可作答子题跳过校验 */
 			if (
-				letters.some((group, index) => group.length === 0 || group.some((letter) => !groups[index].options.has(letter)))
+				letters.some(
+					(group, index) =>
+						answerable(index) && (group.length === 0 || group.some((letter) => !groups[index].options.has(letter)))
+				)
 			) {
 				continue;
 			}
 
 			for (let index = 0; index < items.length; index++) {
+				if (!answerable(index)) continue;
 				for (const letter of letters[index]) {
 					const li = groups[index].options.get(letter)!;
 					/** addChoice 为切换语义，已选中的选项再次点击会被取消 */
@@ -3366,20 +3387,18 @@ async function groupHandle(
 			}
 
 			/** 点击必须真实生效，避免误报完成 */
-			if (items.every((item) => $qsa(item, '.check_answer, .check_answer_dx').length > 0)) {
+			if (isAllAnswerableFilled()) {
 				return { finish: true };
 			}
 		}
 	}
-
-	const isItemAnswered = (index: number) => $qsa(items[index], '.check_answer, .check_answer_dx').length > 0;
 
 	/**
 	 * 子题级 AI 答案：组级未能整组匹配时，只给「尚无选中项」的子题按序号取答案。
 	 * 字母必须落在该子题的真实选项内，否则视为答案与题目不匹配，交给随机兜底。
 	 */
 	for (let index = 0; index < items.length; index++) {
-		if (isItemAnswered(index)) continue;
+		if (!answerable(index) || isItemAnswered(index)) continue;
 		const { options } = groups[index];
 		for (const info of searchInfos) {
 			if (parseGroupSubItemMark(info.name, kind) !== index) continue;
@@ -3409,7 +3428,7 @@ async function groupHandle(
 		}
 	}
 
-	if (items.every((item) => $qsa(item, '.check_answer, .check_answer_dx').length > 0)) {
+	if (isAllAnswerableFilled()) {
 		return { finish: true };
 	}
 
@@ -3421,7 +3440,7 @@ async function groupHandle(
 	 */
 	const pending = groups
 		.map(({ options }, index) => ({ options, index }))
-		.filter(({ index }) => !isItemAnswered(index));
+		.filter(({ index }) => answerable(index) && !isItemAnswered(index));
 	if (pending.length) {
 		$console.log(`${GROUP_KIND_LABELS[kind]}未搜到答案，正在随机作答`);
 		for (const { options } of pending) {
@@ -3433,7 +3452,7 @@ async function groupHandle(
 	}
 
 	/** 点击必须真实生效，避免误报完成 */
-	if (items.every((item) => $qsa(item, '.check_answer, .check_answer_dx').length > 0)) {
+	if (isAllAnswerableFilled()) {
 		return { finish: true };
 	}
 
