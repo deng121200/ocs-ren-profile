@@ -2599,7 +2599,7 @@ const JobRunner = {
 				type: 'input[id^="answertype"]',
 				lineSelectBox: '.thirdUlList .dept_select',
 				commonOptionsSelectBoxs: '.commonTm .B-answerCon',
-				/** 听力题子题（题型码 19），每个子题一个选项组 */
+				/** 题组子题（听力题 19 / 阅读理解 15），每个子题一个选项组 */
 				listeningItems: '.readComprehensionQues .readCompreHensionItem'
 			},
 			thread: thread ?? 1,
@@ -2623,7 +2623,7 @@ const JobRunner = {
 								true
 							);
 						}
-						if (String(ctx.type) === 'listening') {
+						if (String(ctx.type) === 'listening' || String(ctx.type) === 'reader') {
 							const items = (ctx.elements.listeningItems || []) as HTMLElement[];
 							return matchBankSelections(infos, items.length, (answer, index) => {
 								const letters = getGroupOptionLetters(answer);
@@ -2646,8 +2646,8 @@ const JobRunner = {
 						const type = getQuestionType(readCXQuestionTypeCode(elements.type as HTMLInputElement[])) || 'unknown';
 						ctx.type = type as any;
 						if (type === 'completion') return '';
-						/** 听力题子题选项按小题分组，避免题库与 AI 把所有小题选项混成一份 */
-						if (type === 'listening') {
+						/** 题组子题选项按小题分组，避免题库与 AI 把所有小题选项混成一份 */
+						if (type === 'listening' || type === 'reader') {
 							const groupImages: string[] = [];
 							const groupText = buildGroupOptionsText(
 								(ctx.elements.listeningItems ?? []) as HTMLElement[],
@@ -2667,10 +2667,14 @@ const JobRunner = {
 				});
 				return async (elements: any, ctx: WorkContext<any>) => {
 					const infos = await answerer(elements, ctx);
-					if (String(ctx.type) !== 'listening') return infos;
+					const kind =
+						String(ctx.type) === 'reader' ? 'reader' : String(ctx.type) === 'listening' ? 'listening' : undefined;
+					if (!kind) return infos;
 					const items = (ctx.elements.listeningItems || []) as HTMLElement[];
 					if (items.length === 0) return infos;
-					const subInfos = await searchListeningSubAnswers(items, ctx, answererWrappers || []);
+					/** 阅读理解必须带上材料原文，否则子题脱离原文基本答不出 */
+					const passage = kind === 'reader' ? getGroupPassage(ctx.root) : { text: '', images: [] };
+					const subInfos = await searchGroupSubAnswers(items, ctx, answererWrappers || [], kind, passage);
 					return [...infos, ...subInfos];
 				};
 			})(),
@@ -2777,10 +2781,15 @@ const JobRunner = {
 						}
 					}
 				}
-				// 听力题（题型码 19）：子题选项只能通过页面 addChoice 写入，不能复用 saveSingleSelect
-				// 仅在确认为听力题且存在题组结构时处理，其余情况保持原有「无法识别题型」行为
-				else if (type === 'listening' && elements.listeningItems?.length) {
-					return listeningHandle(searchInfos, elements.listeningItems as HTMLElement[], ctx.answerSeparators);
+				// 题组（听力题 19 / 阅读理解 15）：子题选项只能通过页面 addChoice 写入，不能复用 saveSingleSelect
+				// 仅在确认为题组且存在题组结构时处理，其余情况保持原有「无法识别题型」行为
+				else if ((type === 'listening' || type === 'reader') && elements.listeningItems?.length) {
+					return groupHandle(
+						searchInfos,
+						elements.listeningItems as HTMLElement[],
+						ctx.answerSeparators,
+						type === 'reader' ? 'reader' : 'listening'
+					);
 				}
 
 				return { finish: false };
@@ -3084,6 +3093,41 @@ function collectGroupSubQuestionStems(root: HTMLElement, images: string[]) {
 }
 
 /**
+ * 阅读理解题组的阅读材料原文。
+ *
+ * 材料位于题组容器内、题组标题之外；标题里只有「Read the passage and answer…」这类作答指令，
+ * 不能当作材料。子题题干与选项必须排除，否则会与子题内容重复。
+ */
+function getGroupPassage(root: HTMLElement | undefined) {
+	const images: string[] = [];
+	if (!root) return { text: '', images };
+	const container = $qs<HTMLElement>(root, '.readComprehensionQues');
+	if (!container) return { text: '', images };
+
+	/**
+	 * 递归遍历，跳过子题子树与样式块。
+	 * 材料可能与子题隔着一层或多层包装（如 .readcomprehension_content），只取直接子节点会漏掉。
+	 */
+	const blocks: string[] = [];
+	const collect = (el: HTMLElement) => {
+		if (el.tagName === 'STYLE' || el.tagName === 'SCRIPT') return;
+		if (el.classList.contains('readCompreHensionItem')) return;
+		if (el.querySelector('.readCompreHensionItem')) {
+			for (const child of Array.from(el.children)) collect(child as HTMLElement);
+			return;
+		}
+		const extracted = extractTextWithImages(el);
+		const text = extracted.text.replace(/\s+/g, ' ').trim();
+		if (!text) return;
+		images.push(...extracted.images);
+		blocks.push(text);
+	};
+	for (const child of Array.from(container.children)) collect(child as HTMLElement);
+
+	return { text: blocks.join('\n').trim(), images };
+}
+
+/**
  * 题组子题选项文本：按小题顺序输出「(序号) A. 选项」，使题库与 AI 能对应到具体小题。
  * 题干已由 collectGroupSubQuestionStems 拼入标题，此处不重复。
  */
@@ -3128,23 +3172,34 @@ function getGroupOptionLetters(answer: string) {
 	return /^[A-Z]+$/.test(normalized) ? [...normalized] : [];
 }
 
-/** 子题级搜题结果在 name 末尾的标记，listeningHandle 靠它把答案对回具体子题 */
-function listeningSubItemMark(index: number) {
-	return `（听力子题 ${index + 1}）`;
+/** 题组类型在日志与提示文案中的显示名 */
+const GROUP_KIND_LABELS = { listening: '听力题', reader: '阅读理解' } as const;
+
+/** 题组类型在子题标记中的显示名：听力题沿用已发布格式，避免破坏既有契约 */
+const GROUP_KIND_MARKS = { listening: '听力子题', reader: '阅读子题' } as const;
+
+type GroupKind = keyof typeof GROUP_KIND_LABELS;
+
+/** 子题级搜题结果在 name 末尾的标记，题组处理器靠它把答案对回具体子题 */
+function groupSubItemMark(index: number, kind: GroupKind = 'listening') {
+	return `（${GROUP_KIND_MARKS[kind]} ${index + 1}）`;
 }
 
-/** 解析子题级标记，返回子题序号（从 0 起）；不是子题级结果时返回 -1 */
-function parseListeningSubItemMark(name: string) {
-	const matched = name.match(/（听力子题 (\d+)）$/);
+/** 解析子题级标记，返回子题序号（从 0 起）；不是该题组类型的子题级结果时返回 -1 */
+function parseGroupSubItemMark(name: string, kind: GroupKind = 'listening') {
+	const matched = name.match(new RegExp(`（${GROUP_KIND_MARKS[kind]} (\\d+)）$`));
 	return matched ? Number(matched[1]) - 1 : -1;
 }
 
 /**
- * 听力题子题级 AI 搜题。
+ * 题组（听力题/阅读理解）子题级 AI 搜题。
  *
- * 组级搜题把整组子题拼成一份题干与选项，AI 侧不认识 listening 题型、必然返回 uncertain。
+ * 组级搜题把整组子题拼成一份题干与选项，AI 侧不认识 listening / reader 题型、必然返回 uncertain。
  * 这里对每个「选项型且题干可读」的子题单独发一次普通题型请求（qtype 0→single / 1→multiple），
  * 复用现有 AI 契约，无需改动 core。
+ *
+ * 阅读理解的子题题干常是「根据文章，作者为什么…」，脱离原文 AI 基本答不出，
+ * 因此 reader 需把题组阅读材料原文并入子题请求的标题与图片。
  *
  * 必须在搜题阶段执行：ctx.searchSignal 只在搜题期间有效，worker 的 runQuestionSearch
  * 用 Promise.race 抢取消信号，放到 work() 里会丢取消与进度上报。
@@ -3152,14 +3207,18 @@ function parseListeningSubItemMark(name: string) {
  * 只使用普通模式模型（wrapper.ai）：高级模式的投票分歧会触发整组转人工评判，
  * work 不执行 → 完成率 0 → 章节又会被判「无任务」而跳过。
  */
-async function searchListeningSubAnswers(
+async function searchGroupSubAnswers(
 	items: HTMLElement[],
 	ctx: WorkContext<any>,
-	wrappers: AnswererWrapper[]
+	wrappers: AnswererWrapper[],
+	kind: GroupKind = 'listening',
+	passage: { text: string; images: string[] } = { text: '', images: [] }
 ): Promise<SearchInformation[]> {
 	const aiWrapper = wrappers.find((wrapper) => wrapper.ai);
 	if (!aiWrapper?.ai || items.length === 0 || ctx.searchSignal?.aborted) return [];
 	const ai = aiWrapper.ai;
+	/** 阅读材料只发一次，组内所有子题共享 */
+	const hasPassage = !!passage.text.trim();
 
 	const assertActive = async () => {
 		if (ctx.searchSignal?.aborted) throw new Error('本题搜题已取消。');
@@ -3178,10 +3237,14 @@ async function searchListeningSubAnswers(
 				const { qtype, options } = getGroupItemOptions(item);
 				if ((qtype !== '0' && qtype !== '1') || options.size === 0) return undefined;
 
-				const titleImages: string[] = [];
+				const titleImages: string[] = [...passage.images];
 				const stem = getGroupItemStem(item, titleImages);
-				/** 纯音频子题的题干只在音频里，没有任何内容可问，不发请求 */
-				if (!stem) return undefined;
+				/**
+				 * 纯音频子题的题干只在音频里，没有任何内容可问，不发请求。
+				 * 阅读理解允许只有材料没有子题题干（个别子题仅靠原文即可作答）。
+				 */
+				if (!stem && !hasPassage) return undefined;
+				const title = [hasPassage ? passage.text.trim() : '', stem].filter(Boolean).join('\n');
 
 				const letters = [...options.keys()];
 				const optionItems = letters.map((letter) => {
@@ -3194,7 +3257,7 @@ async function searchListeningSubAnswers(
 
 				const { env } = await buildAnswererEnv({
 					type: qtype === '0' ? 'single' : 'multiple',
-					title: stem,
+					title,
 					options: optionItems.map((option, position) => `${letters[position]}. ${option.text}`).join('\n'),
 					titleImages,
 					optionsImages: optionItems.flatMap((option) => option.images),
@@ -3206,12 +3269,12 @@ async function searchListeningSubAnswers(
 
 				const [info] = await defaultAnswerWrapperHandler([aiWrapper], env, { signal: ctx.searchSignal });
 				if (!info) return undefined;
-				info.name = info.name + listeningSubItemMark(index);
+				info.name = info.name + groupSubItemMark(index, kind);
 				await ctx.onSearchProgress?.([info]);
 				return info;
 			} catch (error) {
 				return {
-					name: (ai.label || 'AI · ' + ai.model) + listeningSubItemMark(index),
+					name: (ai.label || 'AI · ' + ai.model) + groupSubItemMark(index, kind),
 					results: [],
 					error: (error as any)?.message || '子题搜题失败'
 				};
@@ -3223,13 +3286,20 @@ async function searchListeningSubAnswers(
 }
 
 /**
- * 听力题等题组处理器（题型码 19 等）。
+ * 题组处理器（听力题 19 / 阅读理解 15）。
  *
  * 与 readerAndFillHandle 的差异：章节测验的题组子题不含 span.saveSingleSelect，
  * 必须点击 li 触发页面 addChoice / addMultipleChoice 才能写入隐藏答案框。
  * 仅处理选项型子题（ul qtype 0 单选 / 1 多选），其余子题类型保持未作答。
+ *
+ * 答案优先级：组级整组匹配 → 子题级 AI 答案 → 随机兜底。
  */
-async function listeningHandle(searchInfos: SearchInformation[], items: HTMLElement[], answerSeparators?: string[]) {
+async function groupHandle(
+	searchInfos: SearchInformation[],
+	items: HTMLElement[],
+	answerSeparators?: string[],
+	kind: GroupKind = 'listening'
+) {
 	if (items.length === 0) return { finish: false };
 
 	const groups = items.map((item) => getGroupItemOptions(item));
@@ -3274,7 +3344,7 @@ async function listeningHandle(searchInfos: SearchInformation[], items: HTMLElem
 
 	for (const info of searchInfos) {
 		/** 子题级结果只对应单个子题，不得当作整组答案 */
-		if (parseListeningSubItemMark(info.name) >= 0) continue;
+		if (parseGroupSubItemMark(info.name, kind) >= 0) continue;
 		for (const answers of answerGroupsOf(info)) {
 			if (answers.length !== items.length) continue;
 			const letters = answers.map((answer) => getGroupOptionLetters(answer));
@@ -3312,7 +3382,7 @@ async function listeningHandle(searchInfos: SearchInformation[], items: HTMLElem
 		if (isItemAnswered(index)) continue;
 		const { options } = groups[index];
 		for (const info of searchInfos) {
-			if (parseListeningSubItemMark(info.name) !== index) continue;
+			if (parseGroupSubItemMark(info.name, kind) !== index) continue;
 			const candidates: string[][] = [];
 			for (const result of info.results) {
 				const data = result.extra_data as { ai_native?: boolean; answers?: unknown } | undefined;
@@ -3353,7 +3423,7 @@ async function listeningHandle(searchInfos: SearchInformation[], items: HTMLElem
 		.map(({ options }, index) => ({ options, index }))
 		.filter(({ index }) => !isItemAnswered(index));
 	if (pending.length) {
-		$console.log('听力题未搜到答案，正在随机作答');
+		$console.log(`${GROUP_KIND_LABELS[kind]}未搜到答案，正在随机作答`);
 		for (const { options } of pending) {
 			const candidates = [...options.values()].filter((li) => !isSelected(li));
 			if (candidates.length === 0) continue;

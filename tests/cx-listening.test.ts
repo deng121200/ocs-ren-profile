@@ -115,10 +115,10 @@ function loadListeningHelpers() {
 		'buildGroupOptionsText',
 		'getGroupItemOptions',
 		'getGroupOptionLetters',
-		'listeningSubItemMark',
-		'parseListeningSubItemMark',
-		'searchListeningSubAnswers',
-		'listeningHandle'
+		'groupSubItemMark',
+		'parseGroupSubItemMark',
+		'groupHandle',
+		'searchGroupSubAnswers'
 	];
 	const declarations = ast.statements
 		.filter(
@@ -126,9 +126,23 @@ function loadListeningHelpers() {
 		)
 		.map((node) => node.getText(ast));
 	assert.equal(declarations.length, wanted.length, '所有听力题实现必须保留为顶层函数');
+
+	/** 题组类型显示名常量，groupHandle 的日志文案依赖它 */
+	const kindLabels = ast.statements
+		.filter(
+			(node): node is ts.VariableStatement =>
+				ts.isVariableStatement(node) &&
+				!!node.declarationList.declarations.some((d) =>
+					['GROUP_KIND_LABELS', 'GROUP_KIND_MARKS'].includes(d.name.getText(ast))
+				)
+		)
+		.map((node) => node.getText(ast));
+	assert.equal(kindLabels.length, 2, '题组类型显示名与子题标记名常量必须存在');
 	const compiled = ts.transpileModule(
-		declarations.join('\n') +
-			'\nglobalThis.__listening = { getQuestionType, getGroupItemStem, collectGroupSubQuestionStems, buildGroupOptionsText, getGroupItemOptions, getGroupOptionLetters, listeningSubItemMark, parseListeningSubItemMark, searchListeningSubAnswers, listeningHandle };',
+		kindLabels.join('\n') +
+			'\n' +
+			declarations.join('\n') +
+			'\nglobalThis.__listening = { getQuestionType, getGroupItemStem, collectGroupSubQuestionStems, buildGroupOptionsText, getGroupItemOptions, getGroupOptionLetters, groupSubItemMark, parseGroupSubItemMark, groupHandle, searchGroupSubAnswers };',
 		{
 			compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.None }
 		}
@@ -185,8 +199,23 @@ function loadListeningHelpers() {
 			options: Map<string, HTMLElement>;
 		};
 		getGroupOptionLetters: (answer: string) => string[];
+		groupSubItemMark: (index: number, kind?: string) => string;
+		parseGroupSubItemMark: (name: string, kind?: string) => number;
+		groupHandle: (
+			infos: any[],
+			items: HTMLElement[],
+			separators?: string[],
+			kind?: string
+		) => Promise<{ finish: boolean }>;
 		listeningSubItemMark: (index: number) => string;
 		parseListeningSubItemMark: (name: string) => number;
+		searchGroupSubAnswers: (
+			items: HTMLElement[],
+			ctx: any,
+			wrappers: any[],
+			kind?: string,
+			passage?: { text: string; images: string[] }
+		) => Promise<any[]>;
 		searchListeningSubAnswers: (items: HTMLElement[], ctx: any, wrappers: any[]) => Promise<any[]>;
 		listeningHandle: (infos: any[], items: HTMLElement[], separators?: string[]) => Promise<{ finish: boolean }>;
 	};
@@ -217,7 +246,7 @@ function loadChapterWorkCallback() {
 	visit(ast);
 	assert.equal(workCallbacks.length, 3, '章节答题器必须是第三个 OCSWorker');
 	const chapterWork = workCallbacks[2];
-	assert.match(chapterWork, /listeningHandle/, '章节答题器必须保留听力题分支');
+	assert.match(chapterWork, /groupHandle/, '章节答题器必须保留题组分支（听力题/阅读理解）');
 
 	const deps = [
 		'getQuestionType',
@@ -225,8 +254,9 @@ function loadChapterWorkCallback() {
 		'getGroupItemStem',
 		'getGroupItemOptions',
 		'getGroupOptionLetters',
-		'parseListeningSubItemMark',
-		'listeningHandle',
+		'groupSubItemMark',
+		'parseGroupSubItemMark',
+		'groupHandle',
 		'collectGroupSubQuestionStems',
 		'buildGroupOptionsText'
 	];
@@ -237,8 +267,25 @@ function loadChapterWorkCallback() {
 		.map((node) => node.getText(ast));
 	assert.equal(declarations.length, deps.length, '章节回调依赖的模块级函数必须全部存在');
 
+	/** 题组类型显示名常量，groupHandle 的日志文案依赖它 */
+	const kindLabels = ast.statements
+		.filter(
+			(node): node is ts.VariableStatement =>
+				ts.isVariableStatement(node) &&
+				!!node.declarationList.declarations.some((d) =>
+					['GROUP_KIND_LABELS', 'GROUP_KIND_MARKS'].includes(d.name.getText(ast))
+				)
+		)
+		.map((node) => node.getText(ast));
+	assert.equal(kindLabels.length, 2, '题组类型显示名与子题标记名常量必须存在');
+
 	const compiled = ts.transpileModule(
-		declarations.join('\n') + '\nconst __work = ' + chapterWork + ';\nglobalThis.__chapterWork = __work;',
+		kindLabels.join('\n') +
+			'\n' +
+			declarations.join('\n') +
+			'\nconst __work = ' +
+			chapterWork +
+			';\nglobalThis.__chapterWork = __work;',
 		{ compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.None } }
 	).outputText;
 	const context: any = {
@@ -368,7 +415,7 @@ async function main() {
 
 		await test('AI 原生答案按子题顺序填入，隐藏答案框真实写入', async () => {
 			const { items, answers } = mountFixture();
-			const result = await helpers.listeningHandle(
+			const result = await helpers.groupHandle(
 				[
 					{
 						name: 'ai',
@@ -384,7 +431,7 @@ async function main() {
 
 		await test('题库单条答案按分隔符拆分后填入', async () => {
 			const { items, answers } = mountFixture();
-			const result = await helpers.listeningHandle(
+			const result = await helpers.groupHandle(
 				[{ name: 'bank', results: [{ question: 'q', answer: 'A###B' }] }],
 				items,
 				['===', '#', '---', '###', '|', ';', '；']
@@ -395,7 +442,7 @@ async function main() {
 
 		await test('题库多条结果逐条对应子题', async () => {
 			const { items, answers } = mountFixture();
-			const result = await helpers.listeningHandle(
+			const result = await helpers.groupHandle(
 				[
 					{
 						name: 'bank',
@@ -414,7 +461,7 @@ async function main() {
 
 		await test('AI 把各子题答案合并成一个纯字母串时按子题顺序拆分填入', async () => {
 			const { items, answers } = mountFixture();
-			const result = await helpers.listeningHandle(
+			const result = await helpers.groupHandle(
 				[
 					{
 						name: 'ai',
@@ -430,11 +477,9 @@ async function main() {
 
 		await test('合并字母串与子题数量不一致时改走随机作答', async () => {
 			const { items, answers } = mountFixture();
-			const result = await helpers.listeningHandle(
-				[{ name: 'bank', results: [{ question: 'q', answer: 'BAA' }] }],
-				items,
-				['#']
-			);
+			const result = await helpers.groupHandle([{ name: 'bank', results: [{ question: 'q', answer: 'BAA' }] }], items, [
+				'#'
+			]);
 			assert.equal(result.finish, true, '答案无法匹配时随机兜底接管并计入完成');
 			assert.deepEqual(
 				answers().filter((a) => !a),
@@ -445,11 +490,9 @@ async function main() {
 
 		await test('合并字母串在子题中无对应选项时改走随机作答', async () => {
 			const { items, answers } = mountFixture();
-			const result = await helpers.listeningHandle(
-				[{ name: 'bank', results: [{ question: 'q', answer: 'AZ' }] }],
-				items,
-				['#']
-			);
+			const result = await helpers.groupHandle([{ name: 'bank', results: [{ question: 'q', answer: 'AZ' }] }], items, [
+				'#'
+			]);
 			assert.equal(result.finish, true, '答案无法匹配时随机兜底接管并计入完成');
 			assert.deepEqual(
 				answers().filter((a) => !a),
@@ -460,7 +503,7 @@ async function main() {
 
 		await test('无答案时随机填写并计入完成', async () => {
 			const { items, answers } = mountFixture();
-			const result = await helpers.listeningHandle(
+			const result = await helpers.groupHandle(
 				[{ name: 'ai', results: [], error: 'AI 无法确定答案，本题未填写' }],
 				items,
 				['#']
@@ -485,7 +528,7 @@ async function main() {
 			});
 			for (let round = 0; round < 12; round++) {
 				const fresh = mountFixture();
-				const result = await helpers.listeningHandle([{ name: 'ai', results: [] }], fresh.items, ['#']);
+				const result = await helpers.groupHandle([{ name: 'ai', results: [] }], fresh.items, ['#']);
 				assert.equal(result.finish, true);
 				fresh.answers().forEach((value, index) => {
 					assert.ok(allowed[index].includes(value), `子题 ${index + 1} 随机答案 ${value} 必须是该子题存在的选项`);
@@ -496,11 +539,9 @@ async function main() {
 
 		await test('有答案时优先用答案，不走随机', async () => {
 			const { items, answers } = mountFixture();
-			const result = await helpers.listeningHandle(
-				[{ name: 'bank', results: [{ question: 'q', answer: 'A#B' }] }],
-				items,
-				['#']
-			);
+			const result = await helpers.groupHandle([{ name: 'bank', results: [{ question: 'q', answer: 'A#B' }] }], items, [
+				'#'
+			]);
 			assert.equal(result.finish, true);
 			assert.deepEqual(answers(), ['A', 'B'], '答案匹配成功时不得被随机覆盖');
 		});
@@ -508,26 +549,24 @@ async function main() {
 		await test('随机兜底重复运行不取消已选选项', async () => {
 			const { items, answers } = mountFixture();
 			const infos = [{ name: 'ai', results: [] }];
-			assert.equal((await helpers.listeningHandle(infos, items, ['#'])).finish, true);
+			assert.equal((await helpers.groupHandle(infos, items, ['#'])).finish, true);
 			const first = answers();
-			assert.equal((await helpers.listeningHandle(infos, items, ['#'])).finish, true);
+			assert.equal((await helpers.groupHandle(infos, items, ['#'])).finish, true);
 			assert.deepEqual(answers(), first, 'addChoice 为切换语义，已选项不得被再次点击取消');
 		});
 
 		await test('非选项型子题不随机填写', async () => {
 			const { items } = mountFixture();
 			items[1].querySelector('ul')!.setAttribute('qtype', '2');
-			const result = await helpers.listeningHandle([{ name: 'ai', results: [] }], items, ['#']);
+			const result = await helpers.groupHandle([{ name: 'ai', results: [] }], items, ['#']);
 			assert.equal(result.finish, false, '含非选项型子题时不得随机填写，也不得误报完成');
 		});
 
 		await test('答案数量与子题数量不符时改走随机作答', async () => {
 			const { items, answers } = mountFixture();
-			const result = await helpers.listeningHandle(
-				[{ name: 'bank', results: [{ question: 'q', answer: 'A' }] }],
-				items,
-				['#']
-			);
+			const result = await helpers.groupHandle([{ name: 'bank', results: [{ question: 'q', answer: 'A' }] }], items, [
+				'#'
+			]);
 			assert.equal(result.finish, true, '答案无法匹配时随机兜底接管并计入完成');
 			assert.deepEqual(
 				answers().filter((a) => !a),
@@ -538,11 +577,9 @@ async function main() {
 
 		await test('答案字母在子题中不存在时改走随机作答', async () => {
 			const { items, answers } = mountFixture();
-			const result = await helpers.listeningHandle(
-				[{ name: 'bank', results: [{ question: 'q', answer: 'A#D' }] }],
-				items,
-				['#']
-			);
+			const result = await helpers.groupHandle([{ name: 'bank', results: [{ question: 'q', answer: 'A#D' }] }], items, [
+				'#'
+			]);
 			assert.equal(result.finish, true, '答案无法匹配时随机兜底接管并计入完成');
 			assert.deepEqual(
 				answers().filter((a) => !a),
@@ -553,7 +590,7 @@ async function main() {
 
 		await test('答案非纯字母时改走随机作答', async () => {
 			const { items, answers } = mountFixture();
-			const result = await helpers.listeningHandle(
+			const result = await helpers.groupHandle(
 				[{ name: 'bank', results: [{ question: 'q', answer: 'Because he was ill.#She is playing a game.' }] }],
 				items,
 				['#']
@@ -569,19 +606,17 @@ async function main() {
 		await test('重复运行不会取消已选中的选项', async () => {
 			const { items, answers } = mountFixture();
 			const infos = [{ name: 'bank', results: [{ question: 'q', answer: 'A#B' }] }];
-			assert.equal((await helpers.listeningHandle(infos, items, ['#'])).finish, true);
-			assert.equal((await helpers.listeningHandle(infos, items, ['#'])).finish, true);
+			assert.equal((await helpers.groupHandle(infos, items, ['#'])).finish, true);
+			assert.equal((await helpers.groupHandle(infos, items, ['#'])).finish, true);
 			assert.deepEqual(answers(), ['A', 'B']);
 		});
 
 		await test('非选项型子题（填空/判断等）不填写，保持未作答', async () => {
 			const { host, items } = mountFixture();
 			items[1].querySelector('ul')!.setAttribute('qtype', '2');
-			const result = await helpers.listeningHandle(
-				[{ name: 'bank', results: [{ question: 'q', answer: 'A#B' }] }],
-				items,
-				['#']
-			);
+			const result = await helpers.groupHandle([{ name: 'bank', results: [{ question: 'q', answer: 'A#B' }] }], items, [
+				'#'
+			]);
 			assert.equal(result.finish, false);
 			host.remove();
 		});
@@ -589,31 +624,29 @@ async function main() {
 		await test('缺少选项组的子题不填写', async () => {
 			const { items } = mountFixture();
 			items[0].querySelector('ul')!.remove();
-			const result = await helpers.listeningHandle(
-				[{ name: 'bank', results: [{ question: 'q', answer: 'A#B' }] }],
-				items,
-				['#']
-			);
+			const result = await helpers.groupHandle([{ name: 'bank', results: [{ question: 'q', answer: 'A#B' }] }], items, [
+				'#'
+			]);
 			assert.equal(result.finish, false);
 		});
 
 		await test('子题级标记按序号往返解析，非子题级结果返回 -1', () => {
-			assert.equal(helpers.listeningSubItemMark(0), '（听力子题 1）');
-			assert.equal(helpers.parseListeningSubItemMark('AI · test（听力子题 3）'), 2);
-			assert.equal(helpers.parseListeningSubItemMark('bank'), -1);
-			assert.equal(helpers.parseListeningSubItemMark('（听力子题 1）多余后缀'), -1);
+			assert.equal(helpers.groupSubItemMark(0), '（听力子题 1）');
+			assert.equal(helpers.parseGroupSubItemMark('AI · test（听力子题 3）'), 2);
+			assert.equal(helpers.parseGroupSubItemMark('bank'), -1);
+			assert.equal(helpers.parseGroupSubItemMark('（听力子题 1）多余后缀'), -1);
 		});
 
 		await test('子题级答案按子题序号填入，未给出答案的子题走随机', async () => {
 			const { items, answers } = mountFixture();
 			resetSubSearch();
 			subAnswerByStem['Why was Tom absent?'] = { answers: ['B'] };
-			const subInfos = await helpers.searchListeningSubAnswers(items, makeSubCtx(), [AI_WRAPPER]);
+			const subInfos = await helpers.searchGroupSubAnswers(items, makeSubCtx(), [AI_WRAPPER]);
 			assert.equal(subInfos.length, 2, '两个子题各返回一条子题级结果');
 			assert.equal(subInfos[0].name, 'AI · test（听力子题 1）');
 			assert.equal(subInfos[1].name, 'AI · test（听力子题 2）');
 
-			const result = await helpers.listeningHandle(subInfos, items, ['#']);
+			const result = await helpers.groupHandle(subInfos, items, ['#']);
 			assert.equal(result.finish, true);
 			assert.equal(answers()[0], 'B', '子题 1 必须用子题级 AI 答案');
 			assert.ok(['A', 'B'].includes(answers()[1]), '子题 2 无答案时随机填写');
@@ -638,7 +671,7 @@ async function main() {
 				const { host, items, answers } = mountFixture();
 				items[0].querySelectorAll<HTMLElement>('li')[1].click();
 				assert.equal(answers()[0], 'B', '前置条件：子题 1 已答 B');
-				const result = await helpers.listeningHandle([{ name: 'ai', results: [] }], items, ['#']);
+				const result = await helpers.groupHandle([{ name: 'ai', results: [] }], items, ['#']);
 				assert.equal(result.finish, true);
 				assert.equal(answers()[0], 'B', `第 ${round + 1} 轮：已答对的子题 1 不得被随机顶替`);
 				assert.ok(answers()[1], '缺答案的子题 2 必须被随机填写');
@@ -661,7 +694,7 @@ async function main() {
 					results: [{ question: 'q', answer: 'B', extra_data: { ai: true, ai_native: true, answers: ['B'] } }]
 				}
 			];
-			const result = await helpers.listeningHandle(subInfos, items, ['#']);
+			const result = await helpers.groupHandle(subInfos, items, ['#']);
 			assert.equal(result.finish, true);
 			assert.equal(answers()[0], 'B', '已有答案的子题不得被子题级答案覆盖');
 			assert.equal(answers()[1], 'B', '未答子题必须用子题级答案');
@@ -679,7 +712,7 @@ async function main() {
 					results: [{ question: 'q', answer: 'A', extra_data: { ai: true, ai_native: true, answers: ['A'] } }]
 				}
 			];
-			const result = await helpers.listeningHandle(
+			const result = await helpers.groupHandle(
 				[{ name: 'bank', results: [{ question: 'q', answer: 'B#B' }] }, ...subInfos],
 				items,
 				['#']
@@ -693,7 +726,7 @@ async function main() {
 			resetSubSearch();
 			/** 清空子题 1 的题干，模拟纯音频题 */
 			items[0].querySelector<HTMLElement>('.clear > .clearfix')!.textContent = '';
-			const subInfos = await helpers.searchListeningSubAnswers(items, makeSubCtx(), [AI_WRAPPER]);
+			const subInfos = await helpers.searchGroupSubAnswers(items, makeSubCtx(), [AI_WRAPPER]);
 			assert.deepEqual(
 				subSearchRequests.map((request) => request.title),
 				['What did the woman do?'],
@@ -714,7 +747,7 @@ async function main() {
 					results: [{ question: 'q', answer: 'B', extra_data: { ai: true, ai_native: true, answers: ['B'] } }]
 				}
 			];
-			const result = await helpers.listeningHandle(subInfos, items, ['#']);
+			const result = await helpers.groupHandle(subInfos, items, ['#']);
 			assert.equal(result.finish, true);
 			assert.ok(['A', 'B'].includes(answers()[0]), '越界字母的子题走随机');
 			assert.equal(answers()[1], 'B', '其他子题不受影响');
@@ -728,7 +761,7 @@ async function main() {
 					results: [{ question: 'q', answer: 'AB', extra_data: { ai: true, ai_native: true, answers: ['AB'] } }]
 				}
 			];
-			const result = await helpers.listeningHandle(subInfos, items, ['#']);
+			const result = await helpers.groupHandle(subInfos, items, ['#']);
 			assert.equal(result.finish, true);
 			assert.equal(answers()[0].length, 1, '单选子题必须只有一个选中项');
 		});
@@ -738,8 +771,8 @@ async function main() {
 			resetSubSearch();
 			const ensembleOnly = [{ name: '多模型联合答题', aiEnsemble: { models: [{}, {}] } }];
 			/** 辅助函数运行在独立 vm 上下文，数组原型不同，改用长度断言 */
-			assert.equal((await helpers.searchListeningSubAnswers(items, makeSubCtx(), ensembleOnly)).length, 0);
-			assert.equal((await helpers.searchListeningSubAnswers(items, makeSubCtx(), [])).length, 0);
+			assert.equal((await helpers.searchGroupSubAnswers(items, makeSubCtx(), ensembleOnly)).length, 0);
+			assert.equal((await helpers.searchGroupSubAnswers(items, makeSubCtx(), [])).length, 0);
 			assert.equal(subSearchRequests.length, 0, '高级模式或无模型时不得发子题级请求');
 		});
 
@@ -750,7 +783,7 @@ async function main() {
 			controller.abort();
 			const ctx = makeSubCtx();
 			ctx.searchSignal = controller.signal;
-			assert.equal((await helpers.searchListeningSubAnswers(items, ctx, [AI_WRAPPER])).length, 0);
+			assert.equal((await helpers.searchGroupSubAnswers(items, ctx, [AI_WRAPPER])).length, 0);
 			assert.equal(subSearchRequests.length, 0);
 		});
 
@@ -759,7 +792,7 @@ async function main() {
 			resetSubSearch();
 			const ctx = makeSubCtx();
 			ctx.isClosed = () => true;
-			const subInfos = await helpers.searchListeningSubAnswers(items, ctx, [AI_WRAPPER]);
+			const subInfos = await helpers.searchGroupSubAnswers(items, ctx, [AI_WRAPPER]);
 			assert.equal(subInfos.length, 2, '关闭的任务仍返回带错误的结果，不阻塞 worker');
 			assert.ok(
 				subInfos.every((info) => info.results.length === 0 && info.error),
@@ -775,7 +808,7 @@ async function main() {
 			ctx.onSearchProgress = async (infos: any[]) => {
 				reported.push(...infos.map((info) => info.name));
 			};
-			await helpers.searchListeningSubAnswers(items, ctx, [AI_WRAPPER]);
+			await helpers.searchGroupSubAnswers(items, ctx, [AI_WRAPPER]);
 			assert.deepEqual(reported, ['AI · test（听力子题 1）', 'AI · test（听力子题 2）'], '面板能看到逐子题进度');
 		});
 
@@ -788,7 +821,7 @@ async function main() {
 					results: [{ question: 'q', answer: 'AB', extra_data: { ai: true, ai_native: true, answers: ['AB'] } }]
 				}
 			];
-			const result = await helpers.listeningHandle(subInfos, items, ['#']);
+			const result = await helpers.groupHandle(subInfos, items, ['#']);
 			assert.equal(result.finish, true);
 			assert.equal(answers()[1], 'AB', '多选子题按合并字母串选中全部选项');
 		});
