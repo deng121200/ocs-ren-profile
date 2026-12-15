@@ -14,7 +14,10 @@ import {
 	waitForWorkerActive,
 	WorkContext,
 	QuestionTypes,
-	getOrderByChar
+	getOrderByChar,
+	defaultAnswerWrapperHandler,
+	AnswerWrapperHandlerConfig,
+	AnswererWrapper
 } from '@ocsjs/core';
 import { createCXQuestionRetryAdapter } from '../utils/cx-question-retry';
 import { inspectAIWorkConfiguration } from '../utils/ai-work-status';
@@ -31,6 +34,7 @@ import {
 	answerWrapperEmptyWarning,
 	commonWork,
 	createCommonAnswerer,
+	buildAnswererEnv,
 	extractTextWithImages,
 	removeRedundantWords,
 	simplifyWorkResult,
@@ -2600,58 +2604,76 @@ const JobRunner = {
 			},
 			thread: thread ?? 1,
 			answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
-			/** 默认搜题方法构造器 */
-			answerer: createCommonAnswerer({
-				titleTransform: (elements, ctx) => chapterTestTaskQuestionTitleTransform(elements.title, ctx?.root),
-				bankMatch: (ctx, infos) => {
-					if (String(ctx.type) === 'common_options') {
-						const boxes = ctx.elements.commonOptionsSelectBoxs;
+			/**
+			 * 默认搜题方法构造器。
+			 *
+			 * 听力题额外并发一层子题级 AI 搜题：组级搜题把整组子题拼成一份，AI 侧不认识
+			 * listening 题型必然返回 uncertain，子题级请求才能让有题干的子题拿到答案。
+			 */
+			answerer: (() => {
+				const answerer = createCommonAnswerer({
+					titleTransform: (elements, ctx) => chapterTestTaskQuestionTitleTransform(elements.title, ctx?.root),
+					bankMatch: (ctx, infos) => {
+						if (String(ctx.type) === 'common_options') {
+							const boxes = ctx.elements.commonOptionsSelectBoxs;
+							return matchBankSelections(
+								infos,
+								boxes.length,
+								(answer, index) => !!getCXSharedOption(boxes[index], answer),
+								true
+							);
+						}
+						if (String(ctx.type) === 'listening') {
+							const items = (ctx.elements.listeningItems || []) as HTMLElement[];
+							return matchBankSelections(infos, items.length, (answer, index) => {
+								const letters = getGroupOptionLetters(answer);
+								const { options } = getGroupItemOptions(items[index]);
+								return letters.length > 0 && letters.every((letter) => options.has(letter));
+							});
+						}
+						if (String(ctx.type) !== 'line') return;
+						const boxes = ctx.elements.lineSelectBox;
 						return matchBankSelections(
 							infos,
-							boxes.length,
-							(answer, index) => !!getCXSharedOption(boxes[index], answer),
+							boxes?.length || 0,
+							(answer, index) =>
+								!!boxes[index] &&
+								$qsa(boxes[index], 'option[value]').some((option) => option.getAttribute('value') === answer),
 							true
 						);
-					}
-					if (String(ctx.type) === 'listening') {
-						const items = (ctx.elements.listeningItems || []) as HTMLElement[];
-						return matchBankSelections(infos, items.length, (answer, index) => {
-							const letters = getGroupOptionLetters(answer);
-							const { options } = getGroupItemOptions(items[index]);
-							return letters.length > 0 && letters.every((letter) => options.has(letter));
-						});
-					}
-					if (String(ctx.type) !== 'line') return;
-					const boxes = ctx.elements.lineSelectBox;
-					return matchBankSelections(
-						infos,
-						boxes?.length || 0,
-						(answer, index) =>
-							!!boxes[index] &&
-							$qsa(boxes[index], 'option[value]').some((option) => option.getAttribute('value') === answer),
-						true
-					);
-				},
-				optionsTransform: (elements, ctx) => {
-					const type = getQuestionType(readCXQuestionTypeCode(elements.type as HTMLInputElement[])) || 'unknown';
-					ctx.type = type as any;
-					if (type === 'completion') return '';
-					/** 听力题子题选项按小题分组，避免题库与 AI 把所有小题选项混成一份 */
-					if (type === 'listening') {
-						const groupImages: string[] = [];
-						const groupText = buildGroupOptionsText((ctx.elements.listeningItems ?? []) as HTMLElement[], groupImages);
-						if (groupText) return { text: groupText, images: groupImages };
-					}
-					const optResults = (ctx.elements.options ?? []).filter(Boolean).map((o: any) => extractTextWithImages(o));
-					return {
-						text: optResults.map((r) => r.text).join('\n'),
-						images: optResults.flatMap((r) => r.images),
-						items: optResults
-					};
-				},
-				answererWrappers,
-				period
-			}),
+					},
+					optionsTransform: (elements, ctx) => {
+						const type = getQuestionType(readCXQuestionTypeCode(elements.type as HTMLInputElement[])) || 'unknown';
+						ctx.type = type as any;
+						if (type === 'completion') return '';
+						/** 听力题子题选项按小题分组，避免题库与 AI 把所有小题选项混成一份 */
+						if (type === 'listening') {
+							const groupImages: string[] = [];
+							const groupText = buildGroupOptionsText(
+								(ctx.elements.listeningItems ?? []) as HTMLElement[],
+								groupImages
+							);
+							if (groupText) return { text: groupText, images: groupImages };
+						}
+						const optResults = (ctx.elements.options ?? []).filter(Boolean).map((o: any) => extractTextWithImages(o));
+						return {
+							text: optResults.map((r) => r.text).join('\n'),
+							images: optResults.flatMap((r) => r.images),
+							items: optResults
+						};
+					},
+					answererWrappers,
+					period
+				});
+				return async (elements: any, ctx: WorkContext<any>) => {
+					const infos = await answerer(elements, ctx);
+					if (String(ctx.type) !== 'listening') return infos;
+					const items = (ctx.elements.listeningItems || []) as HTMLElement[];
+					if (items.length === 0) return infos;
+					const subInfos = await searchListeningSubAnswers(items, ctx, answererWrappers || []);
+					return [...infos, ...subInfos];
+				};
+			})(),
 
 			work: async (ctx) => {
 				const { elements, searchInfos } = ctx;
@@ -3043,14 +3065,19 @@ async function readerAndFillHandle(searchInfos: SearchInformation[], list: HTMLE
  * 题组（听力题/阅读理解）子题题干：题组标题只有作答指令，各小题题目需单独拼入，
  * 否则题库与 AI 搜题拿不到题目内容。图片并入题干图片列表。
  */
+/** 题组单个子题的题干文本，图片并入 images；没有题干元素时返回空串 */
+function getGroupItemStem(item: HTMLElement | undefined, images: string[]) {
+	const stemEl = item ? $qs<HTMLElement>(item, '.clear > .clearfix') : undefined;
+	if (!stemEl) return '';
+	const extracted = extractTextWithImages(stemEl);
+	images.push(...extracted.images);
+	return extracted.text.replace(/\s+/g, ' ').trim();
+}
+
 function collectGroupSubQuestionStems(root: HTMLElement, images: string[]) {
 	const stems: string[] = [];
 	$qsa(root, '.readComprehensionQues .readCompreHensionItem').forEach((item, index) => {
-		const stemEl = $qs<HTMLElement>(item, '.clear > .clearfix');
-		if (!stemEl) return;
-		const extracted = extractTextWithImages(stemEl);
-		images.push(...extracted.images);
-		const text = extracted.text.replace(/\s+/g, ' ').trim();
+		const text = getGroupItemStem(item, images);
 		if (text) stems.push(`(${index + 1}) ${text}`);
 	});
 	return stems.join('\n');
@@ -3099,6 +3126,100 @@ function getGroupOptionLetters(answer: string) {
 		.replace(/[Ａ-Ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
 		.toUpperCase();
 	return /^[A-Z]+$/.test(normalized) ? [...normalized] : [];
+}
+
+/** 子题级搜题结果在 name 末尾的标记，listeningHandle 靠它把答案对回具体子题 */
+function listeningSubItemMark(index: number) {
+	return `（听力子题 ${index + 1}）`;
+}
+
+/** 解析子题级标记，返回子题序号（从 0 起）；不是子题级结果时返回 -1 */
+function parseListeningSubItemMark(name: string) {
+	const matched = name.match(/（听力子题 (\d+)）$/);
+	return matched ? Number(matched[1]) - 1 : -1;
+}
+
+/**
+ * 听力题子题级 AI 搜题。
+ *
+ * 组级搜题把整组子题拼成一份题干与选项，AI 侧不认识 listening 题型、必然返回 uncertain。
+ * 这里对每个「选项型且题干可读」的子题单独发一次普通题型请求（qtype 0→single / 1→multiple），
+ * 复用现有 AI 契约，无需改动 core。
+ *
+ * 必须在搜题阶段执行：ctx.searchSignal 只在搜题期间有效，worker 的 runQuestionSearch
+ * 用 Promise.race 抢取消信号，放到 work() 里会丢取消与进度上报。
+ *
+ * 只使用普通模式模型（wrapper.ai）：高级模式的投票分歧会触发整组转人工评判，
+ * work 不执行 → 完成率 0 → 章节又会被判「无任务」而跳过。
+ */
+async function searchListeningSubAnswers(
+	items: HTMLElement[],
+	ctx: WorkContext<any>,
+	wrappers: AnswererWrapper[]
+): Promise<SearchInformation[]> {
+	const aiWrapper = wrappers.find((wrapper) => wrapper.ai);
+	if (!aiWrapper?.ai || items.length === 0 || ctx.searchSignal?.aborted) return [];
+	const ai = aiWrapper.ai;
+
+	const assertActive = async () => {
+		if (ctx.searchSignal?.aborted) throw new Error('本题搜题已取消。');
+		await ctx.waitUntilActive?.();
+		if (ctx.searchSignal?.aborted) throw new Error('本题搜题已取消。');
+		if (ctx.isClosed?.()) throw new Error('原答题任务已关闭，已停止搜题。');
+	};
+
+	/** 子题请求与组级并发，延长等待窗口避免解析器提前判定超时 */
+	const timeoutSeconds = ai.timeoutSeconds ?? AnswerWrapperHandlerConfig.timeout_seconds;
+	ctx.searchDeadline = Math.max(ctx.searchDeadline || 0, Date.now() + timeoutSeconds * 1000 + 60_000);
+
+	const infos = await Promise.all(
+		items.map(async (item, index): Promise<SearchInformation | undefined> => {
+			try {
+				const { qtype, options } = getGroupItemOptions(item);
+				if ((qtype !== '0' && qtype !== '1') || options.size === 0) return undefined;
+
+				const titleImages: string[] = [];
+				const stem = getGroupItemStem(item, titleImages);
+				/** 纯音频子题的题干只在音频里，没有任何内容可问，不发请求 */
+				if (!stem) return undefined;
+
+				const letters = [...options.keys()];
+				const optionItems = letters.map((letter) => {
+					const li = options.get(letter)!;
+					const extracted = extractTextWithImages($qs<HTMLElement>(li, 'a.after') ?? li);
+					return { text: extracted.text, images: extracted.images };
+				});
+				/** option_items 的 label 由 buildAnswererEnv 按 A、B、C 顺序生成，字母顺序不一致时只传文本 */
+				const sequential = letters.every((letter, position) => letter === String.fromCharCode(65 + position));
+
+				const { env } = await buildAnswererEnv({
+					type: qtype === '0' ? 'single' : 'multiple',
+					title: stem,
+					options: optionItems.map((option, position) => `${letters[position]}. ${option.text}`).join('\n'),
+					titleImages,
+					optionsImages: optionItems.flatMap((option) => option.images),
+					optionItems: sequential ? optionItems : undefined,
+					enableImageOptimize: CommonProject.scripts.settings.cfg.imageOptimize
+				});
+				env.option_count = options.size;
+				env.beforeRequest = assertActive;
+
+				const [info] = await defaultAnswerWrapperHandler([aiWrapper], env, { signal: ctx.searchSignal });
+				if (!info) return undefined;
+				info.name = info.name + listeningSubItemMark(index);
+				await ctx.onSearchProgress?.([info]);
+				return info;
+			} catch (error) {
+				return {
+					name: (ai.label || 'AI · ' + ai.model) + listeningSubItemMark(index),
+					results: [],
+					error: (error as any)?.message || '子题搜题失败'
+				};
+			}
+		})
+	);
+
+	return infos.filter((info): info is SearchInformation => !!info);
 }
 
 /**
@@ -3152,6 +3273,8 @@ async function listeningHandle(searchInfos: SearchInformation[], items: HTMLElem
 	};
 
 	for (const info of searchInfos) {
+		/** 子题级结果只对应单个子题，不得当作整组答案 */
+		if (parseListeningSubItemMark(info.name) >= 0) continue;
 		for (const answers of answerGroupsOf(info)) {
 			if (answers.length !== items.length) continue;
 			const letters = answers.map((answer) => getGroupOptionLetters(answer));
@@ -3177,6 +3300,71 @@ async function listeningHandle(searchInfos: SearchInformation[], items: HTMLElem
 				return { finish: true };
 			}
 		}
+	}
+
+	const isItemAnswered = (index: number) => $qsa(items[index], '.check_answer, .check_answer_dx').length > 0;
+
+	/**
+	 * 子题级 AI 答案：组级未能整组匹配时，只给「尚无选中项」的子题按序号取答案。
+	 * 字母必须落在该子题的真实选项内，否则视为答案与题目不匹配，交给随机兜底。
+	 */
+	for (let index = 0; index < items.length; index++) {
+		if (isItemAnswered(index)) continue;
+		const { options } = groups[index];
+		for (const info of searchInfos) {
+			if (parseListeningSubItemMark(info.name) !== index) continue;
+			const candidates: string[][] = [];
+			for (const result of info.results) {
+				const data = result.extra_data as { ai_native?: boolean; answers?: unknown } | undefined;
+				if (data?.ai_native && Array.isArray(data.answers) && data.answers.every((a) => typeof a === 'string')) {
+					candidates.push(data.answers as string[]);
+				}
+				candidates.push(splitAnswer(result.answer, answerSeparators));
+			}
+			for (const answers of candidates) {
+				const letters = answers.map((answer) => getGroupOptionLetters(answer));
+				/** 单选子题只接受一个字母，多选子题接受合并字母串 */
+				if (letters.length !== 1 || letters[0].length === 0) continue;
+				if (groups[index].qtype === '0' && letters[0].length !== 1) continue;
+				if (letters[0].some((letter) => !options.has(letter))) continue;
+				for (const letter of letters[0]) {
+					const li = options.get(letter)!;
+					if (isSelected(li)) continue;
+					li.click();
+					await $.sleep(200);
+				}
+				break;
+			}
+			if (isItemAnswered(index)) break;
+		}
+	}
+
+	if (items.every((item) => $qsa(item, '.check_answer, .check_answer_dx').length > 0)) {
+		return { finish: true };
+	}
+
+	/**
+	 * 随机作答兜底：纯音频听力题的题干只在音频里，AI 与题库都拿不到内容。
+	 * 若此时直接返回 finish:false，完成率为 0%，练习不会被提交，章节仍被判为「无任务」而跳过。
+	 * 只给「尚无选中项」的子题随机点选：已有答案的子题必须跳过，
+	 * 否则单选语义下随机点选会顶替已答对的选项。
+	 */
+	const pending = groups
+		.map(({ options }, index) => ({ options, index }))
+		.filter(({ index }) => !isItemAnswered(index));
+	if (pending.length) {
+		$console.log('听力题未搜到答案，正在随机作答');
+		for (const { options } of pending) {
+			const candidates = [...options.values()].filter((li) => !isSelected(li));
+			if (candidates.length === 0) continue;
+			candidates[Math.floor(Math.random() * candidates.length)].click();
+			await $.sleep(200);
+		}
+	}
+
+	/** 点击必须真实生效，避免误报完成 */
+	if (items.every((item) => $qsa(item, '.check_answer, .check_answer_dx').length > 0)) {
+		return { finish: true };
 	}
 
 	return { finish: false };
