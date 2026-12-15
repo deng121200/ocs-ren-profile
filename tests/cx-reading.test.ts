@@ -68,6 +68,39 @@ function buildSubItem(index: number, stem: string, options: string[]) {
 	);
 }
 
+/** 简答题子题：ul.Zy_ulTk + qtype 4，li 内是 textarea 与 UEditor 富文本 iframe */
+function buildEssaySubItem(index: number, stem: string) {
+	return (
+		'<div class="readCompreHensionItem">' +
+		'<input type="hidden" name="readCompreHension-childType" value="4" />' +
+		'<div class="clear"><i class="index">(' +
+		(index + 1) +
+		') [简答题]</i>' +
+		'<div class="clearfix"><p><span>' +
+		stem +
+		'</span></p></div></div>' +
+		'<input type="hidden" id="answer1item' +
+		index +
+		'" name="answer1item' +
+		index +
+		'" value="" data="1" />' +
+		'<ul class="Zy_ulTk readingItem1" itemId="item' +
+		index +
+		'" data="1item' +
+		index +
+		'" qtype="4">' +
+		'<li><textarea id="essay' +
+		index +
+		'" name="essay' +
+		index +
+		'"></textarea>' +
+		'<iframe id="ueditor_' +
+		index +
+		'"></iframe></li>' +
+		'</ul></div>'
+	);
+}
+
 const READING_FIXTURE =
 	'<div class="singleQuesId" id="question1" data="1">' +
 	'<div class="TiMu newTiMu" data="15">' +
@@ -115,7 +148,16 @@ function installPageAddChoice(root: HTMLElement) {
 }
 
 const capturedLogs: string[] = [];
-const subSearchRequests: { title: string; type: string; optionCount: number; hasSignal: boolean }[] = [];
+/** 随机填空文案配置：与章节答题器随机填空共用，测试中可改写 */
+let randomTextSetting = ['不会', '不知道', '不清楚', '不懂', '不会写'];
+
+const subSearchRequests: {
+	title: string;
+	type: string;
+	optionCount: number;
+	blankCount?: number;
+	hasSignal: boolean;
+}[] = [];
 const subAnswerByStem: Record<string, { answers?: string[]; error?: string }> = {};
 
 function resetSubSearch() {
@@ -131,6 +173,8 @@ function loadReadingHelpers() {
 		'getQuestionType',
 		'getGroupItemStem',
 		'getGroupItemOptions',
+		'getGroupItemTextFields',
+		'isGroupItemTextFilled',
 		'getGroupOptionLetters',
 		'getGroupPassage',
 		'groupSubItemMark',
@@ -170,7 +214,10 @@ function loadReadingHelpers() {
 		extractTextWithImages,
 		splitAnswer: sourceCore.splitAnswer,
 		console,
-		$console: { log: (...args: any[]) => capturedLogs.push(args.join(' ')) },
+		$console: {
+			log: (...args: any[]) => capturedLogs.push(args.join(' ')),
+			error: (...args: any[]) => capturedLogs.push(args.join(' '))
+		},
 		buildAnswererEnv: async (params: any) => ({
 			env: { type: params.type, title: params.title, options: params.options },
 			imageUrls: []
@@ -180,6 +227,7 @@ function loadReadingHelpers() {
 				title: env.title,
 				type: env.type,
 				optionCount: env.option_count,
+				blankCount: env.blank_count,
 				hasSignal: !!options?.signal
 			});
 			await env.beforeRequest?.();
@@ -197,7 +245,19 @@ function loadReadingHelpers() {
 			];
 		},
 		AnswerWrapperHandlerConfig: { timeout_seconds: 60 },
-		CommonProject: { scripts: { settings: { cfg: { imageOptimize: false } } } }
+		CommonProject: {
+			scripts: {
+				settings: {
+					/** 用 getter 让测试能动态改写随机文案配置 */
+					cfg: {
+						imageOptimize: false,
+						get 'randomWork-completeTexts-textarea'() {
+							return randomTextSetting.join('\n');
+						}
+					}
+				}
+			}
+		}
 	};
 	context.globalThis = context;
 	require('node:vm').runInNewContext(compiled, context);
@@ -251,6 +311,8 @@ function loadChapterWorkCallback() {
 		'getCXSharedOption',
 		'getGroupItemStem',
 		'getGroupItemOptions',
+		'getGroupItemTextFields',
+		'isGroupItemTextFilled',
 		'getGroupOptionLetters',
 		'groupSubItemMark',
 		'parseGroupSubItemMark',
@@ -327,11 +389,59 @@ const AI_WRAPPER = {
 	ai: { endpoint: 'https://example.com/v1', model: 'test', vision: false }
 };
 
+/** jsdom 的 iframe 默认没有 contentDocument.body，这里补成可写的富文本正文 */
+function hydrateEditorFrames(host: HTMLElement) {
+	host.querySelectorAll<HTMLIFrameElement>('iframe').forEach((frame) => {
+		const doc = frame.contentDocument;
+		if (!doc) return;
+		if (!doc.body) doc.appendChild(doc.createElement('body'));
+		doc.body.className = 'view';
+		if (!doc.body.querySelector('p')) {
+			const p = doc.createElement('p');
+			p.appendChild(doc.createElement('br'));
+			doc.body.appendChild(p);
+		}
+	});
+}
+
 function mountFixture() {
 	const host = document.createElement('section');
 	host.innerHTML = READING_FIXTURE;
 	document.body.append(host);
 	installPageAddChoice(host);
+	hydrateEditorFrames(host);
+	const root = host.querySelector<HTMLElement>('.TiMu')!;
+	return {
+		host,
+		root,
+		items: Array.from(root.querySelectorAll<HTMLElement>('.readCompreHensionItem')),
+		answers: () =>
+			Array.from(root.querySelectorAll<HTMLInputElement>('input[id^="answer"]:not([id^="answertype"])')).map(
+				(input) => input.value
+			)
+	};
+}
+
+/** 混合题组：前两个子题为选项型，第三个为简答题 */
+function mountMixedFixture() {
+	const host = document.createElement('section');
+	host.innerHTML =
+		'<div class="TiMu newTiMu" data="15">' +
+		'<div class="Zy_TItle clearfix"><div class="clearfix fontLabel"><span class="newZy_TItle">【阅读理解】</span></div></div>' +
+		'<div class="clearfix"><div class="readComprehensionQues" data="1">' +
+		'<div class="readcomprehension_content">' +
+		buildSubItem(0, 'According to the passage, why was Tom absent?', [
+			'Because he was ill.',
+			'Because he missed the bus.'
+		]) +
+		buildSubItem(1, 'How long did the doctor ask Tom to rest?', ['For two days.', 'For one week.']) +
+		buildEssaySubItem(2, 'What is your opinion about passion?') +
+		'</div></div></div>' +
+		'<input type="hidden" id="answertype1" name="answertype1" data="1" value="15" />' +
+		'</div>';
+	document.body.append(host);
+	installPageAddChoice(host);
+	hydrateEditorFrames(host);
 	const root = host.querySelector<HTMLElement>('.TiMu')!;
 	return {
 		host,
@@ -626,6 +736,140 @@ async function main() {
 					assert.ok(['A', 'B'].includes(value), '随机结果必须落在真实选项内，实际 ' + value);
 				}
 			}
+		});
+
+		await test('简答题子题按 completion 契约发子题级请求', async () => {
+			const { items } = mountMixedFixture();
+			resetSubSearch();
+			subAnswerByStem['opinion about passion'] = { answers: ['Passion comes from curiosity.'] };
+			await helpers.searchGroupSubAnswers(items, makeSubCtx(), [AI_WRAPPER], 'reader', { text: '', images: [] });
+			const essayReq = subSearchRequests.find((req) => req.title.includes('opinion about passion'));
+			assert.ok(essayReq, '简答题子题必须发出请求');
+			assert.equal(essayReq!.type, 'completion', '简答题按 completion 请求');
+			assert.equal(essayReq!.blankCount, 1, '简答题声明一个空位');
+			for (const req of subSearchRequests) {
+				if (req === essayReq) continue;
+				assert.ok(['single', 'multiple'].includes(req.type), '选项型子题仍按 single/multiple 请求');
+			}
+		});
+
+		await test('简答题 AI 答案写入 textarea 与富文本正文', async () => {
+			const { items } = mountMixedFixture();
+			const subInfos = [
+				{
+					name: 'AI · test（阅读子题 3）',
+					results: [
+						{
+							question: 'q',
+							answer: 'Passion comes from curiosity.',
+							extra_data: { ai: true, ai_native: true, answers: ['Passion comes from curiosity.'] }
+						}
+					]
+				}
+			];
+			const result = await helpers.groupHandle(subInfos, items, ['#'], 'reader');
+			assert.equal(result.finish, true, '简答题写入后可完成');
+			const textarea = items[2].querySelector('textarea') as HTMLTextAreaElement;
+			assert.equal(textarea.value, 'Passion comes from curiosity.', 'textarea 写入 AI 答案');
+			const body = items[2].querySelector('iframe')!.contentDocument!.body;
+			assert.ok(body.textContent!.includes('Passion comes from curiosity'), '富文本正文写入 AI 答案');
+		});
+
+		await test('简答题无 AI 答案时走随机文案', async () => {
+			const { items } = mountMixedFixture();
+			capturedLogs.length = 0;
+			const result = await helpers.groupHandle([], items, ['#'], 'reader');
+			assert.equal(result.finish, true, '随机文案兜底后仍可完成');
+			const textarea = items[2].querySelector('textarea') as HTMLTextAreaElement;
+			assert.ok(randomTextSetting.includes(textarea.value), '随机文案必须取自配置列表，实际 ' + textarea.value);
+			assert.ok(
+				capturedLogs.some((line) => line.includes('随机作答')),
+				'随机兜底必须在日志面板留痕'
+			);
+		});
+
+		await test('随机文案配置为空时写错误日志且不写入', async () => {
+			const { items } = mountMixedFixture();
+			const original = randomTextSetting;
+			randomTextSetting = [];
+			capturedLogs.length = 0;
+			try {
+				const result = await helpers.groupHandle([], items, ['#'], 'reader');
+				const textarea = items[2].querySelector('textarea') as HTMLTextAreaElement;
+				assert.equal(textarea.value, '', '无文案配置时不得写入');
+				assert.equal(result.finish, false, '简答题未填时不误报完成');
+			} finally {
+				randomTextSetting = original;
+			}
+		});
+
+		await test('简答题不点击 li、不触发 addChoice', async () => {
+			const { items } = mountMixedFixture();
+			let clicked = 0;
+			items[2].querySelectorAll('li').forEach((li) => {
+				li.addEventListener('click', () => clicked++);
+			});
+			await helpers.groupHandle([], items, ['#'], 'reader');
+			assert.equal(clicked, 0, '文本型子题不得点击 li');
+			assert.equal(items[2].querySelectorAll('.check_answer, .check_answer_dx').length, 0, '文本型子题不得产生选中态');
+		});
+
+		await test('混合题组：选项型与简答题互不干扰', async () => {
+			const { items, answers } = mountMixedFixture();
+			const infos = [{ name: 'bank', results: [{ question: 'q', answer: 'B#A#My passion is reading.' }] }];
+			const result = await helpers.groupHandle(infos, items, ['#'], 'reader');
+			assert.equal(result.finish, true);
+			assert.equal(answers()[0], 'B', '选项型子题 1 按组级答案填入');
+			assert.equal(answers()[1], 'A', '选项型子题 2 按组级答案填入');
+			const textarea = items[2].querySelector('textarea') as HTMLTextAreaElement;
+			assert.equal(textarea.value, 'My passion is reading.', '简答题按组级答案写入');
+		});
+
+		await test('已填写的简答题重复运行不被随机文案覆盖', async () => {
+			const { items } = mountMixedFixture();
+			const subInfos = [
+				{
+					name: 'AI · test（阅读子题 3）',
+					results: [
+						{
+							question: 'q',
+							answer: 'Kept answer',
+							extra_data: { ai: true, ai_native: true, answers: ['Kept answer'] }
+						}
+					]
+				}
+			];
+			await helpers.groupHandle(subInfos, items, ['#'], 'reader');
+			await helpers.groupHandle([], items, ['#'], 'reader');
+			const textarea = items[2].querySelector('textarea') as HTMLTextAreaElement;
+			assert.equal(textarea.value, 'Kept answer', '已有答案的简答题不得被随机覆盖');
+		});
+
+		await test('搜题已取消时简答题请求不发出', async () => {
+			const { items } = mountMixedFixture();
+			resetSubSearch();
+			const controller = new AbortController();
+			controller.abort();
+			await helpers.searchGroupSubAnswers(
+				items,
+				{ ...makeSubCtx(), searchSignal: controller.signal },
+				[AI_WRAPPER],
+				'reader',
+				{ text: '', images: [] }
+			);
+			assert.equal(subSearchRequests.length, 0, '取消后不得发任何子题请求');
+		});
+
+		await test('简答题题干为空时不发请求', async () => {
+			const { items } = mountMixedFixture();
+			resetSubSearch();
+			items[2].querySelector('.clear > .clearfix')?.remove();
+			await helpers.searchGroupSubAnswers(items, makeSubCtx(), [AI_WRAPPER], 'reader', { text: '', images: [] });
+			assert.equal(
+				subSearchRequests.filter((req) => req.type === 'completion').length,
+				0,
+				'简答题没有题干可问时不发请求'
+			);
 		});
 
 		console.log('CX reading: ' + checks + ' scenarios passed.');

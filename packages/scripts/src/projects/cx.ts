@@ -3148,6 +3148,35 @@ function buildGroupOptionsText(items: HTMLElement[], images: string[]) {
 }
 
 /**
+ * 文本型子题（简答题 qtype 4 等）的可写目标。
+ *
+ * 真机形态：ul.Zy_ulTk.readingItem* > li 内是 UEditor 富文本，
+ * 可写区为 iframe.contentDocument.body；部分形态直接是 textarea。
+ */
+function getGroupItemTextFields(item: HTMLElement | undefined) {
+	if (!item) return { textarea: undefined, editorBody: undefined };
+	const textarea = $qs<HTMLTextAreaElement>(item, 'textarea') ?? undefined;
+	let editorBody: HTMLElement | undefined;
+	for (const frame of $qsa<HTMLIFrameElement>(item, 'iframe')) {
+		const body = frame.contentDocument?.body;
+		if (!body) continue;
+		/** 只认 UEditor 富文本：id 含 ueditor，或正文带 view 类名；避免把无关 iframe 当成可写目标 */
+		const isEditor = /ueditor/i.test(frame.id || '') || body.classList.contains('view');
+		if (!isEditor) continue;
+		editorBody = body;
+		break;
+	}
+	return { textarea, editorBody };
+}
+
+/** 文本型子题是否已填入内容：textarea 值或富文本正文非空 */
+function isGroupItemTextFilled(item: HTMLElement | undefined) {
+	const { textarea, editorBody } = getGroupItemTextFields(item);
+	if (textarea && textarea.value.trim()) return true;
+	return !!editorBody && (editorBody.textContent || '').trim().length > 0;
+}
+
+/**
  * 读取题组子题的选项组：章节测验子题不含 span.saveSingleSelect，
  * 选项字母取自 span.num_option[data] / span.num_option_dx[data]，点击 li 才会写入答案。
  */
@@ -3235,36 +3264,56 @@ async function searchGroupSubAnswers(
 		items.map(async (item, index): Promise<SearchInformation | undefined> => {
 			try {
 				const { qtype, options } = getGroupItemOptions(item);
-				if ((qtype !== '0' && qtype !== '1') || options.size === 0) return undefined;
+				const isChoice = (qtype === '0' || qtype === '1') && options.size > 0;
+				/** 文本型子题：简答题（qtype 4 等），答案是富文本或 textarea */
+				const { textarea, editorBody } = getGroupItemTextFields(item);
+				const isText = !isChoice && (!!textarea || !!editorBody);
+				if (!isChoice && !isText) return undefined;
 
 				const titleImages: string[] = [...passage.images];
 				const stem = getGroupItemStem(item, titleImages);
 				/**
 				 * 纯音频子题的题干只在音频里，没有任何内容可问，不发请求。
 				 * 阅读理解允许只有材料没有子题题干（个别子题仅靠原文即可作答）。
+				 * 简答题必须有问题干才能问。
 				 */
-				if (!stem && !hasPassage) return undefined;
+				if (!stem && (isText || !hasPassage)) return undefined;
 				const title = [hasPassage ? passage.text.trim() : '', stem].filter(Boolean).join('\n');
 
-				const letters = [...options.keys()];
-				const optionItems = letters.map((letter) => {
-					const li = options.get(letter)!;
-					const extracted = extractTextWithImages($qs<HTMLElement>(li, 'a.after') ?? li);
-					return { text: extracted.text, images: extracted.images };
-				});
-				/** option_items 的 label 由 buildAnswererEnv 按 A、B、C 顺序生成，字母顺序不一致时只传文本 */
-				const sequential = letters.every((letter, position) => letter === String.fromCharCode(65 + position));
+				let env: Record<string, any>;
+				if (isText) {
+					/** 简答题按 completion 契约请求：core 已把「简答题」映射为 completion，无需改动 core */
+					const built = await buildAnswererEnv({
+						type: 'completion',
+						title,
+						options: '',
+						titleImages,
+						enableImageOptimize: CommonProject.scripts.settings.cfg.imageOptimize
+					});
+					env = built.env;
+					env.blank_count = 1;
+				} else {
+					const letters = [...options.keys()];
+					const optionItems = letters.map((letter) => {
+						const li = options.get(letter)!;
+						const extracted = extractTextWithImages($qs<HTMLElement>(li, 'a.after') ?? li);
+						return { text: extracted.text, images: extracted.images };
+					});
+					/** option_items 的 label 由 buildAnswererEnv 按 A、B、C 顺序生成，字母顺序不一致时只传文本 */
+					const sequential = letters.every((letter, position) => letter === String.fromCharCode(65 + position));
 
-				const { env } = await buildAnswererEnv({
-					type: qtype === '0' ? 'single' : 'multiple',
-					title,
-					options: optionItems.map((option, position) => `${letters[position]}. ${option.text}`).join('\n'),
-					titleImages,
-					optionsImages: optionItems.flatMap((option) => option.images),
-					optionItems: sequential ? optionItems : undefined,
-					enableImageOptimize: CommonProject.scripts.settings.cfg.imageOptimize
-				});
-				env.option_count = options.size;
+					const built = await buildAnswererEnv({
+						type: qtype === '0' ? 'single' : 'multiple',
+						title,
+						options: optionItems.map((option, position) => `${letters[position]}. ${option.text}`).join('\n'),
+						titleImages,
+						optionsImages: optionItems.flatMap((option) => option.images),
+						optionItems: sequential ? optionItems : undefined,
+						enableImageOptimize: CommonProject.scripts.settings.cfg.imageOptimize
+					});
+					env = built.env;
+					env.option_count = options.size;
+				}
 				env.beforeRequest = assertActive;
 
 				const [info] = await defaultAnswerWrapperHandler([aiWrapper], env, { signal: ctx.searchSignal });
@@ -3304,27 +3353,59 @@ async function groupHandle(
 
 	const groups = items.map((item) => getGroupItemOptions(item));
 
-	const answerable = (index: number) => {
+	/** 选项型子题：qtype 0 单选 / 1 多选，且能定位到带字母的选项 li */
+	const isChoiceItem = (index: number) => {
 		const { list, qtype, options } = groups[index];
 		return !!list && options.size > 0 && (qtype === '0' || qtype === '1');
+	};
+
+	/**
+	 * 文本型子题：简答题（qtype 4 等）没有选项与 addChoice，答案是 UEditor 富文本或 textarea。
+	 * 真机确认此前完全未填写，导致任务点无法完成、章节被跳过。
+	 */
+	const isTextItem = (index: number) => {
+		if (isChoiceItem(index)) return false;
+		const { textarea, editorBody } = getGroupItemTextFields(items[index]);
+		return !!textarea || !!editorBody;
 	};
 
 	/**
 	 * 听力题保持 v1.0.1 已发布行为：任一子题非选项型就整组不作答。
 	 * 其真机结构不存在非选项型子题，这是防止误填的安全兜底。
 	 *
-	 * 阅读理解则允许跳过不可作答子题：真机存在简答题子题（qtype 4，无选项、无 addChoice），
-	 * 整组返回 finish:false 会让完成率 0%，章节仍被判「无任务」而跳过，等于没修。
+	 * 阅读理解允许跳过真正不可作答的子题：整组返回 finish:false 会让完成率 0%，
+	 * 章节仍被判「无任务」而跳过，等于没修。
 	 */
-	if (kind === 'listening' && groups.some((_, index) => !answerable(index))) {
+	if (kind === 'listening' && groups.some((_, index) => !isChoiceItem(index))) {
 		return { finish: false };
 	}
-	if (!groups.some((_, index) => answerable(index))) return { finish: false };
+	const isAnswerable = (index: number) => isChoiceItem(index) || isTextItem(index);
+	if (!groups.some((_, index) => isAnswerable(index))) return { finish: false };
 
-	const isItemAnswered = (index: number) => $qsa(items[index], '.check_answer, .check_answer_dx').length > 0;
+	const isItemAnswered = (index: number) =>
+		isChoiceItem(index)
+			? $qsa(items[index], '.check_answer, .check_answer_dx').length > 0
+			: isTextItem(index)
+			? isGroupItemTextFilled(items[index])
+			: false;
 
-	/** 全部可作答子题都已写入选中项；不可作答子题不参与判定 */
-	const isAllAnswerableFilled = () => groups.every((_, index) => !answerable(index) || isItemAnswered(index));
+	/** 全部可作答子题都已写入答案；不可作答子题不参与判定 */
+	const isAllAnswerableFilled = () => groups.every((_, index) => !isAnswerable(index) || isItemAnswered(index));
+
+	/**
+	 * 写入文本型子题答案：textarea 与富文本正文都写，并点击保存按钮。
+	 * 复用章节答题器 completion 分支的做法，写后回读校验真实生效。
+	 */
+	const fillTextItem = async (index: number, text: string) => {
+		const item = items[index];
+		const { textarea, editorBody } = getGroupItemTextFields(item);
+		if (textarea) textarea.value = text;
+		if (editorBody) editorBody.innerHTML = text;
+		/** 保存按钮若存在则点击；UEditor 形态下可能没有 */
+		$qs(item, '[onclick*=saveQuestion]')?.click();
+		await $.sleep(200);
+		return isGroupItemTextFilled(item);
+	};
 
 	const isSelected = (li: HTMLElement) =>
 		$qsa(li, '.num_option, .num_option_dx').some(
@@ -3365,28 +3446,35 @@ async function groupHandle(
 		for (const answers of answerGroupsOf(info)) {
 			if (answers.length !== items.length) continue;
 			const letters = answers.map((answer) => getGroupOptionLetters(answer));
-			/** 答案必须能在对应子题定位到选项，否则视为答案与题目不匹配；不可作答子题跳过校验 */
+			/** 选项型子题的答案必须能定位到真实选项，否则视为答案与题目不匹配 */
 			if (
 				letters.some(
 					(group, index) =>
-						answerable(index) && (group.length === 0 || group.some((letter) => !groups[index].options.has(letter)))
+						isChoiceItem(index) && (group.length === 0 || group.some((letter) => !groups[index].options.has(letter)))
 				)
 			) {
 				continue;
 			}
+			/** 文本型子题必须有非空文本答案 */
+			if (answers.some((answer, index) => isTextItem(index) && !String(answer ?? '').trim())) {
+				continue;
+			}
 
 			for (let index = 0; index < items.length; index++) {
-				if (!answerable(index)) continue;
-				for (const letter of letters[index]) {
-					const li = groups[index].options.get(letter)!;
-					/** addChoice 为切换语义，已选中的选项再次点击会被取消 */
-					if (isSelected(li)) continue;
-					li.click();
-					await $.sleep(200);
+				if (isChoiceItem(index)) {
+					for (const letter of letters[index]) {
+						const li = groups[index].options.get(letter)!;
+						/** addChoice 为切换语义，已选中的选项再次点击会被取消 */
+						if (isSelected(li)) continue;
+						li.click();
+						await $.sleep(200);
+					}
+				} else if (isTextItem(index) && !isItemAnswered(index)) {
+					await fillTextItem(index, String(answers[index]));
 				}
 			}
 
-			/** 点击必须真实生效，避免误报完成 */
+			/** 写入必须真实生效，避免误报完成 */
 			if (isAllAnswerableFilled()) {
 				return { finish: true };
 			}
@@ -3398,7 +3486,7 @@ async function groupHandle(
 	 * 字母必须落在该子题的真实选项内，否则视为答案与题目不匹配，交给随机兜底。
 	 */
 	for (let index = 0; index < items.length; index++) {
-		if (!answerable(index) || isItemAnswered(index)) continue;
+		if (!isAnswerable(index) || isItemAnswered(index)) continue;
 		const { options } = groups[index];
 		for (const info of searchInfos) {
 			if (parseGroupSubItemMark(info.name, kind) !== index) continue;
@@ -3410,6 +3498,19 @@ async function groupHandle(
 				}
 				candidates.push(splitAnswer(result.answer, answerSeparators));
 			}
+
+			/** 文本型子题：整段文本即为答案，不做字母解析 */
+			if (isTextItem(index)) {
+				for (const answers of candidates) {
+					const text = String(answers[0] ?? '').trim();
+					if (!text) continue;
+					await fillTextItem(index, text);
+					if (isItemAnswered(index)) break;
+				}
+				if (isItemAnswered(index)) break;
+				continue;
+			}
+
 			for (const answers of candidates) {
 				const letters = answers.map((answer) => getGroupOptionLetters(answer));
 				/** 单选子题只接受一个字母，多选子题接受合并字母串 */
@@ -3440,10 +3541,23 @@ async function groupHandle(
 	 */
 	const pending = groups
 		.map(({ options }, index) => ({ options, index }))
-		.filter(({ index }) => answerable(index) && !isItemAnswered(index));
+		.filter(({ index }) => isAnswerable(index) && !isItemAnswered(index));
 	if (pending.length) {
 		$console.log(`${GROUP_KIND_LABELS[kind]}未搜到答案，正在随机作答`);
-		for (const { options } of pending) {
+		/** 随机填空文案：与章节答题器的随机填空共用同一配置 */
+		const randomTexts = String(CommonProject.scripts.settings.cfg['randomWork-completeTexts-textarea'] ?? '')
+			.split('\n')
+			.map((text) => text.trim())
+			.filter(Boolean);
+		for (const { options, index } of pending) {
+			if (isTextItem(index)) {
+				if (randomTexts.length === 0) {
+					$console.error('请设置随机填空的文案');
+					continue;
+				}
+				await fillTextItem(index, randomTexts[Math.floor(Math.random() * randomTexts.length)]);
+				continue;
+			}
 			const candidates = [...options.values()].filter((li) => !isSelected(li));
 			if (candidates.length === 0) continue;
 			candidates[Math.floor(Math.random() * candidates.length)].click();
