@@ -2580,7 +2580,7 @@ const createGuide = () => {
 					className: 'secondary',
 					style: { margin: '8px 0 0', fontSize: '12px', lineHeight: '1.6', maxWidth: '400px' }
 				},
-				'官网教程针对原版 OCS。当前使用的是 OCS Plus，AI 配置和新增功能请以项目仓库 README 为准。'
+				'官网教程针对原版 OCS。当前使用的是 OCS Ren，AI 配置和新增功能请以项目仓库 README 为准。'
 			)
 		])
 	]);

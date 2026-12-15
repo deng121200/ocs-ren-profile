@@ -9,7 +9,7 @@
 	const typedOnly = new URLSearchParams(location.search).has('typed');
 	const banner = document.querySelector('#preview-mode');
 	banner.textContent = '真实 ' + providerLabel + ' 接口测试 · 仅使用独立测试题';
-	document.title = 'OCS Plus · 真实 ' + providerLabel + ' 链路测试';
+	document.title = 'OCS Ren · 真实 ' + providerLabel + ' 链路测试';
 	document.querySelector('#fixture > h1').textContent = document.title;
 	document.querySelector('#fixture > p').textContent =
 		'本页调用真实 ' +

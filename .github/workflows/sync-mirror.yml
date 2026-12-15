@@ -1,0 +1,48 @@
+name: Sync Mirror
+
+# main 与版本标签推送后，把同一提交同步到私有镜像仓库。
+# 上游仓库或 fork 网络被下架时，镜像仓库保存完整历史与标签。
+on:
+  push:
+    branches: ['main']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ocs-ren-sync-mirror
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify mirror remote before pushing
+        env:
+          MIRROR_TOKEN: ${{ secrets.MIRROR_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$MIRROR_TOKEN" ]; then
+            echo "::warning::未配置 MIRROR_REPO_TOKEN，本次未同步镜像（配置方法见 docs/maintaining-fork.md）"
+            echo "### 镜像未同步" >> "$GITHUB_STEP_SUMMARY"
+            echo "缺少仓库密钥 \`MIRROR_REPO_TOKEN\`，本次推送没有同步到私有镜像。" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          MIRROR_URL="https://x-access-token:${MIRROR_TOKEN}@github.com/deng121200/ocs-ren-profile-mirror.git"
+          # 只允许向唯一的镜像地址推送
+          git remote add mirror "$MIRROR_URL"
+          # 推送前核对远端地址与目标分支
+          git remote get-url mirror | grep -qx "https://x-access-token:.*@github.com/deng121200/ocs-ren-profile-mirror.git"
+          # 镜像端已存在分支时只做快进推送，不强推、不重写历史
+          git push mirror main
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            git push mirror "refs/tags/${GITHUB_REF_NAME}"
+          fi
+          echo "### 镜像已同步" >> "$GITHUB_STEP_SUMMARY"
+          git ls-remote mirror >> "$GITHUB_STEP_SUMMARY"

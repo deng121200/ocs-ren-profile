@@ -1,0 +1,36 @@
+name: Verify OCS Ren
+
+on:
+  push:
+    branches: ['main', 'codex/**']
+  pull_request:
+    branches: ['main']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: npx --yes pnpm@10.30.3 install --frozen-lockfile
+      # Tests import workspace packages through their compiled package entry points.
+      - run: npm run build
+      - run: npm test
+      # Self-hosted assets must match public/SHA256SUMS.txt before anything is published.
+      - name: Verify self-hosted assets
+        run: node tools/verify-assets.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ocs-ren-userscript
+          path: |
+            dist/ocs.user.js
+            dist/ocs.meta.js
+          if-no-files-found: error

@@ -25,7 +25,7 @@ const versionFile = (value = version, namespace = PLUS_REPO_URL) =>
 const release = { tag_name: tag, draft: false, prerelease: false, body: 'Plus 更新说明' };
 
 async function main() {
-	assert.equal(PLUS_REPOSITORY, 'broken-star1999/ocsjs-plus');
+	assert.equal(PLUS_REPOSITORY, 'deng121200/ocs-ren-profile');
 
 	const requests: any[] = [];
 	const metadata = { status: 200, responseText: versionFile() };

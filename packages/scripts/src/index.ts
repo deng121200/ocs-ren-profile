@@ -24,6 +24,7 @@ export { YKTProject } from './projects/yuketang';
 export { RenderScript } from './render';
 export { logoSvg } from './utils/ui';
 export { PLUS_RELEASES_URL } from './utils/plus-update';
+export { checkCoexist, hasOtherOcsScript, COEXIST_MARKER_ELEMENT, COEXIST_MESSAGE } from './utils/coexist';
 export { createCXQuestionRetryAdapter } from './utils/cx-question-retry';
 export { registerQuestionRetry } from './utils/question-retry-control';
 export { simplifyWorkResult, createCommonAnswerer, extractTextWithImages } from './utils/work';

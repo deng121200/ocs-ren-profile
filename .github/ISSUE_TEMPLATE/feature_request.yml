@@ -21,9 +21,9 @@ body:
     attributes:
       label: 希望在哪个版本使用
       options:
-        - 两个版本
-        - OCS Plus 整合版
-        - 官方 OCS 和搭档版
+        - OCS Ren
+        - 官方 OCS
+        - 两者都想要
   - type: textarea
     id: problem
     attributes:

@@ -231,7 +231,7 @@ export async function crackFont(
 	chars: string | string[],
 	config: FontDecryptConfig
 ): Promise<CrackResult> {
-	const table = await loadRefTable(config.refTableUrl);
+	const table = await loadRefTable(config.refTableUrl, config.refTableFallbackUrl);
 	const uniq = [...new Set(chars)].filter((c) => c.trim() !== '');
 
 	// 优先在 Web Worker 中破解（OffscreenCanvas 渲染，不阻塞主线程）；

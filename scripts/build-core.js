@@ -5,6 +5,9 @@ const del = require('del');
 const util = require('util');
 const { version } = require('../package.json');
 const { repository } = require('../packages/scripts/src/config/plus-repository.json');
+const { selfHostedBase, icon } = require('../packages/scripts/src/config/ren-assets.json');
+/** 脚本图标：OCS Ren 自托管（仓库 public/），不再依赖上游 CDN */
+const iconUrl = selfHostedBase + '/' + icon.self;
 const repositoryUrl = 'https://github.com/' + repository;
 /** @type {(...args: any[])=> Promise<void>} */
 const execOut = util.promisify(require('./utils').execOut);
@@ -21,7 +24,7 @@ console.log('BUILD_PATH: ', distPath);
 const distResolvedPath = path.resolve(__dirname, distPath);
 
 async function cleanOutput() {
-	// dist can also hold the independently built companion installer.
+	// OCS Ren 只产出整合版，这里列出全部构建产物。
 	const files = ['core.js', 'index.js', 'ocs.user.js', 'ocs.meta.js', 'ocs.dev.user.js', 'style.css'];
 	await Promise.all(files.map((file) => fs.promises.rm(path.join(distResolvedPath, file), { force: true })));
 	await del(['../lib'], { cwd: __dirname, force: true });
@@ -79,22 +82,22 @@ function createOptions(ocs) {
 			gap: '\t'.repeat(4)
 		},
 		metadata: {
-			name: 'OCS Plus 网课助手',
+			name: 'OCS Ren 网课助手',
 			version: version,
 			description: [
-				'OCS Plus 网课助手，基于 OCS 扩展，支持 OpenAI 兼容接口 AI 答题及自动获取模型列表。',
+				'OCS Ren 网课助手，基于 OCS Plus 扩展的个人开发版，支持 OpenAI 兼容接口 AI 答题及自动获取模型列表。',
 				'项目 ' + repositoryUrl + ' ，支持 ',
 				projectList,
 				'等网课的学习，作业。具体的功能请查看脚本悬浮窗中的教程页面。'
 			].join(' '),
-			author: 'broken-star1999 (OCS Plus), enncy (OCS)',
+			author: 'deng121200 (OCS Ren), broken-star1999 (OCS Plus), enncy (OCS)',
 			license: 'MIT',
 			namespace: repositoryUrl,
 			homepage: repositoryUrl,
 			source: repositoryUrl,
 			updateURL: repositoryUrl + '/releases/latest/download/ocs.meta.js',
 			downloadURL: repositoryUrl + '/releases/latest/download/ocs.user.js',
-			icon: 'https://cdn.ocsjs.com/logo.png',
+			icon: iconUrl,
 			connect: [
 				'*',
 				// Declare known services explicitly; wildcard custom hosts may still require manager approval.

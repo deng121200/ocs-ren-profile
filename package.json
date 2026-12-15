@@ -1,7 +1,7 @@
 {
-	"name": "ocsjs-plus",
-	"version": "0.1.11",
-	"description": "OCS Plus - 基于 OCS 的可扩展网课助手",
+	"name": "ocs-ren-profile",
+	"version": "1.0.0",
+	"description": "OCS Ren 网课助手 - 基于 OCS Plus 的个人开发版",
 	"types": "./lib/src/core/index.d.ts",
 	"main": "./lib/src/core/index.js",
 	"files": [
@@ -10,7 +10,7 @@
 	],
 	"scripts": {
 		"prebuild": "tsc -p packages/utils/tsconfig.json",
-		"dev": "gulp -f ./scripts/dev-core.js & npm run changelog:simplify",
+		"dev": "gulp -f ./scripts/dev-core.js",
 		"build": "gulp -f ./scripts/build-core.js",
 		"tsc": "pnpm lint && gulp -f ./scripts/tsc.js",
 		"lint": "pnpm format && eslint  ./packages --ext .ts,.tsx,.js,.jsx --fix",
@@ -19,17 +19,13 @@
 		"tsc:check": "gulp -f ./scripts/tsc.js",
 		"check": "pnpm lint:check && pnpm tsc:check",
 		"prepare": "husky",
-		"release": "sh ./scripts/release.sh",
-		"changelog:simplify": "gulp -f ./scripts/simplify_changelog.js",
-		"test": "tsx tests/resolver.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-question-type.test.ts && tsx --import ./tests/setup-browser-env.ts tests/cx-question-type.test.ts && tsx --import ./tests/setup-browser-env.ts tests/cx-completion-safety.test.ts && tsx --import ./tests/setup-browser-env.ts tests/question-retry.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-ensemble.test.ts && tsx --import ./tests/setup-browser-env.ts tests/work-safety.test.ts && tsx --import ./tests/setup-browser-env.ts tests/online-search-selection.test.ts && tsx tests/ai-providers.test.ts && tsx tests/plus-update.test.ts && tsx --import ./tests/setup-browser-env.ts tests/search-result-images.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-subjective.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-chain-boundaries.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-ensemble-boundaries.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-settings-ux.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-result-ux.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-review-actions.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-work-status.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-result-store.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-image-grouping.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-auth-readiness.test.ts && tsx --import ./tests/setup-browser-env.ts tests/full-core-acceptance.test.ts && tsx --import ./tests/setup-browser-env.ts tests/full-config-acceptance.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-code-audit.test.ts && tsx --import ./tests/setup-browser-env.ts tests/search-render-safety.test.ts && npm run test:upstream && npm run test:plus-compat && npm run test:mathjax",
+		"test": "tsx tests/resolver.test.ts && tsx tests/coexist.test.ts && tsx tests/ren-assets.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-question-type.test.ts && tsx --import ./tests/setup-browser-env.ts tests/cx-question-type.test.ts && tsx --import ./tests/setup-browser-env.ts tests/cx-completion-safety.test.ts && tsx --import ./tests/setup-browser-env.ts tests/question-retry.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-ensemble.test.ts && tsx --import ./tests/setup-browser-env.ts tests/work-safety.test.ts && tsx --import ./tests/setup-browser-env.ts tests/online-search-selection.test.ts && tsx tests/ai-providers.test.ts && tsx tests/plus-update.test.ts && tsx --import ./tests/setup-browser-env.ts tests/search-result-images.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-subjective.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-chain-boundaries.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-ensemble-boundaries.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-settings-ux.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-result-ux.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-review-actions.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-work-status.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-result-store.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-image-grouping.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-auth-readiness.test.ts && tsx --import ./tests/setup-browser-env.ts tests/full-core-acceptance.test.ts && tsx --import ./tests/setup-browser-env.ts tests/full-config-acceptance.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-code-audit.test.ts && tsx --import ./tests/setup-browser-env.ts tests/search-render-safety.test.ts && npm run test:upstream && npm run test:plus-compat && npm run test:mathjax",
 		"test:upstream": "tsx --import ./tests/setup-browser-env.ts tests/upstream-answerer-sync.test.ts && tsx --import ./tests/setup-browser-env.ts tests/upstream-platform-sync.test.ts && tsx --import ./tests/setup-browser-env.ts tests/upstream-540-compat.test.ts",
 		"test:retry": "tsx --import ./tests/setup-browser-env.ts tests/question-retry.test.ts",
 		"test:ai": "tsx --import ./tests/setup-browser-env.ts tests/ai.test.ts && tsx --import ./tests/setup-browser-env.ts tests/ai-question-type.test.ts",
 		"test:ensemble": "tsx --import ./tests/setup-browser-env.ts tests/ai-ensemble.test.ts",
 		"preview:ai": "node tests/preview-ai.cjs",
 		"preview:ai-chain": "node tests/preview-ai-chain.cjs",
-		"test:eus": "pnpm -C A:/VSCode/code/eus build && pnpm -C packages/core link A:/VSCode/code/eus && pnpm -C packages/scripts link A:/VSCode/code/eus && npm run build",
-		"test:eus:reset": "pnpm install -w && cd packages/scripts && pnpm install",
 		"test:answerer": "tsx --import ./tests/setup-browser-env.ts tests/answerer.test.ts",
 		"build:style": "node scripts/build-style.js",
 		"watch:style": "node scripts/build-style.js --watch",
@@ -64,7 +60,7 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/broken-star1999/ocsjs-plus.git"
+		"url": "git+https://github.com/deng121200/ocs-ren-profile.git"
 	},
 	"keywords": [
 		"ocs",
@@ -79,9 +75,9 @@
 	"author": "enncy",
 	"license": "MIT",
 	"bugs": {
-		"url": "https://github.com/broken-star1999/ocsjs-plus/issues"
+		"url": "https://github.com/deng121200/ocs-ren-profile/issues"
 	},
-	"homepage": "https://github.com/broken-star1999/ocsjs-plus#readme",
+	"homepage": "https://github.com/deng121200/ocs-ren-profile#readme",
 	"dependencies": {
 		"@microsoft/tsdoc": "^0.14.2"
 	},

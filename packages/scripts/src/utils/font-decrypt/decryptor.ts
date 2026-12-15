@@ -38,7 +38,7 @@ export class FontDecryptor {
 	 */
 	static async create(fontSource: string | ArrayBuffer, config: FontDecryptConfig): Promise<FontDecryptor> {
 		// loadRefTable 有全局缓存，预热后后续 crackFont 不再产生网络等待
-		await loadRefTable(config.refTableUrl);
+		await loadRefTable(config.refTableUrl, config.refTableFallbackUrl);
 		return new FontDecryptor(fontSource, config);
 	}
 

@@ -28,13 +28,13 @@ function readPlusVersion(source: string): string {
 		/^\s*\/\/[ \t]+==UserScript==[ \t]*\r?\n([\s\S]*?)\r?\n\/\/[ \t]+==\/UserScript==[ \t]*(?:\r?\n|$)/.exec(
 			source
 		)?.[1];
-	if (!header) throw new Error('OCS Plus 版本文件格式错误。');
+	if (!header) throw new Error('OCS Ren 版本文件格式错误。');
 
 	const namespace = header.match(/^\/\/[ \t]+@namespace[ \t]+([^\r\n]+)$/m)?.[1].trim();
-	if (namespace !== PLUS_REPO_URL) throw new Error('版本文件的更新来源与 OCS Plus 仓库不符。');
+	if (namespace !== PLUS_REPO_URL) throw new Error('版本文件的更新来源与 OCS Ren 仓库不符。');
 
 	const versions = [...header.matchAll(/^\/\/[ \t]+@version[ \t]+([^\r\n]+)$/gm)];
-	if (versions.length !== 1) throw new Error('OCS Plus 版本文件缺少唯一的版本号。');
+	if (versions.length !== 1) throw new Error('OCS Ren 版本文件缺少唯一的版本号。');
 	return stableVersion(versions[0][1].trim());
 }
 

@@ -3,6 +3,9 @@ import { h, $ui, $gm, $message, ConfigElement } from 'easy-us';
 import { request, $ } from '@ocsjs/core';
 import type { AnswererWrapper } from '@ocsjs/core';
 import { $modalq } from './modal-queue';
+// 弹窗被拦截时的引导动图约 4.8MB，走 raw.githubusercontent.com 过慢，保持上游 CDN 地址；
+// 其余资源（字体特征表、通知、图标）已自托管，见 ren-assets.ts
+import { popupBlockedGuideUrl } from './ren-assets';
 
 /**
  * OCS 通用 UI 组件库
@@ -493,7 +496,7 @@ export function showPopupBlockedGuide(options: PopupBlockedGuideOptions): Promis
 
 		const {
 			siteName = resolveSiteName(),
-			guideImage = 'https://cdn.ocsjs.com/public/images/cx_jfk_dialog_enable_guide.gif',
+			guideImage = popupBlockedGuideUrl(),
 			title = '⚠️ 弹窗被拦截',
 			confirmText = '重新打开',
 			cancelText = '取消'

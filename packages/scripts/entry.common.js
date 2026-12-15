@@ -29,7 +29,7 @@ if (
 	return;
 }
 
-const { start, definedProjects, CommonProject, RenderScript, logoSvg } = OCS;
+const { start, definedProjects, CommonProject, RenderScript, logoSvg, checkCoexist } = OCS;
 
 // 预设题库配置 OAuth 设备授权流渠道（默认渠道，配置经 GM 加密通道同步，全程不在当前页面暴露）
 // 题库站生产环境设备流服务端就绪前保持注释停用；未注册时一键获取入口不显示，用户走代码配置弹窗手动填写
@@ -43,6 +43,12 @@ const infos = GM_info;
 (function () {
 	'use strict';
 
+	// 共存保护：同页已有 OCS Plus / 官方 OCS 时询问用户，取消则本次不运行
+	if (!checkCoexist().proceed) {
+		console.warn('[OCS Ren] 同页已运行其他 OCS 脚本，本次不启动。');
+		return;
+	}
+
 	const projects = definedProjects();
 	// 运行脚本
 	start({
@@ -52,7 +58,7 @@ const infos = GM_info;
 			renderScript: RenderScript,
 			styles: [STYLE],
 			defaultPanelName: CommonProject.scripts.guide.namespace,
-			title: `${logoSvg} OCS Plus 全域名通用版 <span style="font-size: 12px; color: #969696;">v${infos.script.version}</span>`
+			title: `${logoSvg} OCS Ren 全域名通用版 <span style="font-size: 12px; color: #969696;">v${infos.script.version}</span>`
 		},
 		updatePage: OCS.PLUS_RELEASES_URL
 	});

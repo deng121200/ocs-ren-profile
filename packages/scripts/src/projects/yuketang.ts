@@ -17,6 +17,7 @@ import { CommonProject } from './common';
 import { $console, BackgroundProject } from './background';
 import { FontDecryptor, findFontUrls, listFontFaces, watchElements } from '../utils/font-decrypt';
 import type { WatchController } from '../utils/font-decrypt';
+import { fontRefTableUrls } from '../utils/ren-assets';
 import { extractYktAIContent } from '../utils/ai-ykt-content';
 import {
 	commonWork,
@@ -36,7 +37,7 @@ import debounce from 'lodash/debounce';
  * （生成脚本见 .codebuddy/font_analysis/export_frb2_tables.py），
  * 与平台加密方式无关，无需随平台改字体而更新。
  */
-const YKT_EXAM_REF_TABLE_URL = 'https://cdn.ocsjs.com/resources/font/font_ref_yuketang.bin';
+const [YKT_EXAM_REF_TABLE_URL, YKT_EXAM_REF_TABLE_FALLBACK_URL] = fontRefTableUrls('yuketang');
 
 /** 雨课堂内嵌答题任务点类型：作业（iframe-exercise）/ 自测（iframe-self-test），对应 selectors.work / selectors.selfTest */
 type YktTaskType = 'work' | 'selfTest';
@@ -673,6 +674,7 @@ async function setupYuketangFontDecrypt(doc: Document = document) {
 				if (!decryptor) {
 					decryptor = await FontDecryptor.create(fontSource, {
 						refTableUrl: YKT_EXAM_REF_TABLE_URL,
+						refTableFallbackUrl: YKT_EXAM_REF_TABLE_FALLBACK_URL,
 						// 雨课堂加密字体是可变字体（wght 250-900），必须锁定为特征表对应的默认实例字重
 						fontWeight: '250'
 					});

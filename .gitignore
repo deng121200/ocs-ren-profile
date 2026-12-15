@@ -155,3 +155,6 @@ tests/image/
 
 # Plus 发布工作流的构建产物
 /release/
+
+# 上游同步脚本生成的报告（每次运行覆盖，不进版本库）
+/sync-report.md

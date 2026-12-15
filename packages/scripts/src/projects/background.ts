@@ -828,11 +828,11 @@ export const BackgroundProject = Project.create({
 			matches: [['所有页面', /.*/]],
 			namespace: 'background.update',
 			configs: {
-				notes: { defaultValue: '仅检查 OCS Plus 仓库的正式发布版本；确认后前往安装，不会自动替换脚本。' },
+				notes: { defaultValue: '仅检查 OCS Ren 仓库的正式发布版本；确认后前往安装，不会自动替换脚本。' },
 				autoNotify: {
 					defaultValue: true,
 					label: '开启更新通知',
-					attrs: { type: 'checkbox', title: '检查 OCS Plus 正式发布版本，发现新版本时通知。' }
+					attrs: { type: 'checkbox', title: '检查 OCS Ren 正式发布版本，发现新版本时通知。' }
 				},
 				notToday: { defaultValue: '' },
 				ignoreVersions: { defaultValue: [] as string[] }
@@ -843,18 +843,18 @@ export const BackgroundProject = Project.create({
 					showChangelog: async () => {
 						const content = h('div', {
 							className: 'markdown plus-release-notes card',
-							textContent: '正在读取 OCS Plus 发布日志…',
+							textContent: '正在读取 OCS Ren 发布日志…',
 							style: { maxHeight: '55vh', overflow: 'auto' }
 						});
 						$modal
-							.simple({ title: 'OCS Plus 更新日志', width: 680, content })
+							.simple({ title: 'OCS Ren 更新日志', width: 680, content })
 							?.setAttribute('data-plus-update-modal', '');
 						try {
 							const release = await getLatestPlusChangelog();
 							if (release) {
 								content.innerHTML = markdown(release.notes || '该版本未填写更新日志。');
-								content.prepend(h('p', 'OCS Plus ' + release.version));
-							} else content.textContent = 'OCS Plus 仓库尚未发布正式版本。';
+								content.prepend(h('p', 'OCS Ren ' + release.version));
+							} else content.textContent = 'OCS Ren 仓库尚未发布正式版本。';
 						} catch (error) {
 							content.textContent = error instanceof Error ? error.message : '读取更新日志失败，请稍后重试。';
 						}
@@ -867,7 +867,7 @@ export const BackgroundProject = Project.create({
 										target: '_blank',
 										rel: 'noopener noreferrer'
 									},
-									'在 GitHub 查看 OCS Plus 发布页'
+									'在 GitHub 查看 OCS Ren 发布页'
 								)
 							])
 						);
@@ -876,7 +876,7 @@ export const BackgroundProject = Project.create({
 			},
 			async onrender({ panel }) {
 				const infos = $gm.getInfos();
-				const report = h('div', { role: 'status', textContent: '正在检查 OCS Plus 更新…' });
+				const report = h('div', { role: 'status', textContent: '正在检查 OCS Ren 更新…' });
 				const check = h('button', { className: 'base-style-button' }, '检查更新');
 				const changelog = h('button', { className: 'base-style-button-secondary' }, '查看更新日志');
 				changelog.onclick = () => this.methods.showChangelog();
@@ -886,7 +886,7 @@ export const BackgroundProject = Project.create({
 						h('p', '更新来源：' + PLUS_REPOSITORY),
 						h('p', '脚本管理器：' + (infos?.scriptHandler || '未知')),
 						h('p', {}, [
-							h('a', { href: PLUS_RELEASES_URL, target: '_blank', rel: 'noopener noreferrer' }, '打开 OCS Plus 发布页')
+							h('a', { href: PLUS_RELEASES_URL, target: '_blank', rel: 'noopener noreferrer' }, '打开 OCS Ren 发布页')
 						]),
 						report,
 						h('div', { className: 'plus-update-actions' }, [check, changelog])
@@ -894,7 +894,7 @@ export const BackgroundProject = Project.create({
 				);
 				const load = async () => {
 					check.disabled = true;
-					report.textContent = '正在检查 OCS Plus 更新…';
+					report.textContent = '正在检查 OCS Ren 更新…';
 					try {
 						const release = await this.methods.getLastVersion();
 						if (!release) {
@@ -909,7 +909,7 @@ export const BackgroundProject = Project.create({
 								!release.ready
 									? '发布文件尚未上传完成，请稍后重试。'
 									: newer
-									? '发现新的 OCS Plus 版本，可前往安装。'
+									? '发现新的 OCS Ren 版本，可前往安装。'
 									: '当前版本无需更新。'
 							)
 						);
@@ -923,7 +923,7 @@ export const BackgroundProject = Project.create({
 										rel: 'noopener noreferrer',
 										className: 'base-style-button plus-update-install'
 									},
-									'安装 OCS Plus ' + release.version
+									'安装 OCS Ren ' + release.version
 								)
 							);
 					} catch (error) {
@@ -946,7 +946,7 @@ export const BackgroundProject = Project.create({
 						if (!shouldNotifyPlusRelease(release, infos.script.version, this.cfg.ignoreVersions) || !release) return;
 						const handle = $modalq.confirm(
 							{
-								title: 'OCS Plus 更新',
+								title: 'OCS Ren 更新',
 								maskCloseable: false,
 								width: 680,
 								content: h('div', {}, [
@@ -982,7 +982,7 @@ export const BackgroundProject = Project.create({
 							}
 						);
 					} catch (error) {
-						console.warn('OCS Plus 更新检查失败', error);
+						console.warn('OCS Ren 更新检查失败', error);
 					}
 				}, 5000);
 			}

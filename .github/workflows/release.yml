@@ -1,0 +1,94 @@
+name: Release OCS Ren
+
+# 发布是独立的人工操作：先推已审核的标签，再手动触发本工作流。
+# 标签、package.json 版本与更新源仓库三者必须一致，任一不符即失败。
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '完整标签，例如 v1.0.0；测试版可加 -beta.1'
+        required: true
+        type: string
+      notes:
+        description: '新 Release 的更新说明；已有 Release 的正文会保留'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ocs-ren-release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      BUILD_PATH: ../release
+      VITE_BUILD_PATH: ../../release
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: npx --yes pnpm@10.30.3 install --frozen-lockfile
+      - name: Verify release identity
+        id: identity
+        run: |
+          git show-ref --verify "refs/tags/$RELEASE_TAG"
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")"
+          node <<'NODE'
+          const semver = require('semver');
+          const tag = process.env.RELEASE_TAG;
+          const pkg = require('./package.json');
+          const version = semver.valid(pkg.version);
+          const config = require('./packages/scripts/src/config/plus-repository.json');
+          if (!version || tag !== 'v' + version) {
+            throw new Error('发布标签须与 package.json 的版本完全一致');
+          }
+          if (config.repository !== process.env.GITHUB_REPOSITORY) {
+            throw new Error('发布仓库与脚本更新源不一致');
+          }
+          const prerelease = !!semver.prerelease(version);
+          require('fs').appendFileSync(process.env.GITHUB_OUTPUT,
+            Object.entries({
+              name: 'OCS Ren 网课助手',
+              prerelease,
+              latest: !prerelease
+            }).map(([k, v]) => `${k}=${v}\n`).join(''));
+          NODE
+      - run: npm run build
+      - run: npm test
+      - name: Verify self-hosted assets
+        run: node tools/verify-assets.mjs
+      - name: Compute checksums
+        run: |
+          cd release
+          sha256sum ocs.user.js ocs.meta.js > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Publish reviewed userscript
+        uses: ncipollo/release-action@v1
+        with:
+          tag: ${{ inputs.tag }}
+          name: ${{ steps.identity.outputs.name }} ${{ inputs.tag }}
+          prerelease: ${{ steps.identity.outputs.prerelease == 'true' }}
+          makeLatest: ${{ steps.identity.outputs.latest }}
+          artifacts: release/ocs.user.js,release/ocs.meta.js,release/SHA256SUMS.txt
+          artifactErrorsFailBuild: true
+          allowUpdates: true
+          omitBodyDuringUpdate: true
+          omitNameDuringUpdate: true
+          body: |
+            ${{ inputs.notes }}
+
+            ---
+            [安装 OCS Ren 网课助手](https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag }}/ocs.user.js)
+
+            [更新元信息](https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag }}/ocs.meta.js)

@@ -2,6 +2,10 @@
 # 防止格式/ESLint/类型/锁文件错误进入远端导致 CI 失败返工。
 # 这里使用只校验不写入的 lint:check（避免 hook 静默修改已提交代码）。
 # 需要跳过时使用：git push --no-verify
+#
+# pnpm 版本固定为仓库 packageManager 声明的 10.30.3：
+# 本机 pnpm 11 与本仓库的锁文件不兼容（pnpm check 直接报错），因此不依赖全局 pnpm。
+PNPM="npx --yes pnpm@10.30.3"
 echo "🔍 push 前预检测：锁文件一致性 + prettier + eslint + tsc ..."
 
 # 完整日志写入临时文件后再原样打印（VSCode「Git 输出」面板可见），
@@ -15,7 +19,7 @@ CHECK_LOG=$(mktemp)
 # 用 || CHECK_CODE=$? 捕获退出码（|| 为条件上下文，不触发 errexit），保证失败路径完整输出。
 CHECK_CODE=0
 {
-	pnpm install --frozen-lockfile --lockfile-only && pnpm check
+	$PNPM install --frozen-lockfile --lockfile-only && $PNPM check
 } >"$CHECK_LOG" 2>&1 || CHECK_CODE=$?
 cat "$CHECK_LOG"
 

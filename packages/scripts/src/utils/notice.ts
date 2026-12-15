@@ -3,6 +3,7 @@ import { request } from '@ocsjs/core';
 import { $modalq } from './modal-queue';
 import { parseJsonc } from './json';
 import { sanitizeHtml } from './html';
+import { noticeUrls } from './ren-assets';
 
 /**
  * 在线通知（按界面弹窗）
@@ -24,7 +25,14 @@ export interface Notice {
 	message: string;
 }
 
-export const NOTICE_URL = 'https://cdn.ocsjs.com/api/ocs-notices.json';
+/**
+ * 通知数据地址：[自托管, 上游]。
+ * OCS Ren 自托管在仓库 public/ocs-notices.json，上游 CDN 作为回退源。
+ */
+export const NOTICE_URLS = noticeUrls();
+
+/** 兼容原导出名：首选（自托管）地址 */
+export const NOTICE_URL = NOTICE_URLS[0];
 
 /** tab 存储 key 前缀 */
 const SHOWN_KEY_PREFIX = 'background.notice.shown.';
@@ -38,29 +46,45 @@ function hashKey(message: string): string {
 	return SHOWN_KEY_PREFIX + hash.toString(36);
 }
 
-/** 拉取线上通知，超时/失败/非法数据返回 null 并 console.warn，绝不抛错阻断页面 */
+/** 拉取单个地址的通知文本（超时即 reject） */
+function fetchNoticeText(url: string, timeout: number): Promise<string> {
+	// 按文本拉取并手动解析：线上文件允许写注释，需先剥离注释再 JSON.parse
+	return Promise.race<string>([
+		request(url, {
+			type: 'GM_xmlhttpRequest',
+			responseType: 'text',
+			method: 'get'
+		}),
+		// eslint 规则 promise/param-names 要求参数名为 resolve/reject（resolve 未使用但位于已用参数之前，不触发 unused 报错）
+		new Promise((resolve, reject) => setTimeout(() => reject(new Error('timeout')), timeout))
+	]);
+}
+
+/**
+ * 拉取线上通知，超时/失败/非法数据返回 null 并 console.warn，绝不抛错阻断页面
+ *
+ * 多源：按 NOTICE_URLS 顺序尝试（自托管优先，上游 CDN 回退）。
+ * 某个源返回非法数据时继续尝试下一个源；全部失败返回 null。
+ */
 export async function fetchNotices(timeout = 5000): Promise<Notice[] | null> {
-	try {
-		// 按文本拉取并手动解析：线上文件允许写注释，需先剥离注释再 JSON.parse
-		const text = await Promise.race<string>([
-			request(NOTICE_URL + '?t=' + Date.now(), {
-				type: 'GM_xmlhttpRequest',
-				responseType: 'text',
-				method: 'get'
-			}),
-			// eslint 规则 promise/param-names 要求参数名为 resolve/reject（resolve 未使用但位于已用参数之前，不触发 unused 报错）
-			new Promise((resolve, reject) => setTimeout(() => reject(new Error('timeout')), timeout))
-		]);
-		const data = parseJsonc(text);
-		if (Array.isArray(data) === false) {
-			console.warn('[OCS][notice] 通知数据格式非法（应为数组），已忽略：', data);
-			return null;
+	let lastError: unknown;
+	for (const url of NOTICE_URLS) {
+		try {
+			const text = await fetchNoticeText(url + '?t=' + Date.now(), timeout);
+			const data = parseJsonc(text);
+			if (Array.isArray(data) === false) {
+				console.warn('[OCS][notice] 通知数据格式非法（应为数组），已忽略：', url, data);
+				lastError = new Error('通知数据格式非法');
+				continue;
+			}
+			return (data as Notice[]).filter((n) => n && typeof n.message === 'string' && n.message.length > 0);
+		} catch (err) {
+			lastError = err;
+			console.warn('[OCS][notice] 拉取通知失败，尝试下一个源：', url, err);
 		}
-		return (data as Notice[]).filter((n) => n && typeof n.message === 'string' && n.message.length > 0);
-	} catch (err) {
-		console.warn('[OCS][notice] 拉取通知失败：', err);
-		return null;
 	}
+	console.warn('[OCS][notice] 所有通知源均不可用：', lastError);
+	return null;
 }
 
 /** 按当前 URL 过滤命中通知（matches 缺省/空数组视为全局命中，非法正则逐条跳过） */

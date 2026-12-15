@@ -38,6 +38,14 @@ export interface FontDecryptConfig {
 	 */
 	refTableUrl: string;
 	/**
+	 * 特征表回退地址（可选）。
+	 *
+	 * OCS Ren 自托管特征表（raw.githubusercontent.com）作为首选，
+	 * 自托管源不可用（仓库被下架、raw 被拦截等）时按顺序回退到此地址。
+	 * 不传时只尝试 refTableUrl，行为与原版一致。
+	 */
+	refTableFallbackUrl?: string;
+	/**
 	 * FontFace 加载字体时的 weight 描述符。
 	 *
 	 * 【可变字体必须设置】浏览器默认按 font-weight:400 实例化可变字体，

@@ -1,0 +1,11 @@
+{
+	"selfHostedBase": "https://raw.githubusercontent.com/deng121200/ocs-ren-profile/main/public",
+	"upstreamBase": "https://cdn.ocsjs.com",
+	"fontRefTable": {
+		"cx": { "self": "font_ref_cx.bin", "upstream": "resources/font/font_ref_cx.bin" },
+		"yuketang": { "self": "font_ref_yuketang.bin", "upstream": "resources/font/font_ref_yuketang.bin" }
+	},
+	"notices": { "self": "ocs-notices.json", "upstream": "api/ocs-notices.json" },
+	"icon": { "self": "logo.png" },
+	"popupBlockedGuide": { "upstream": "public/images/cx_jfk_dialog_enable_guide.gif" }
+}

@@ -27,6 +27,16 @@ import type { RefTable } from './types';
 const refTableCache = new Map<string, Promise<RefTable>>();
 
 /**
+ * 构造多源加载的缓存键。
+ *
+ * 同一组「首选 + 回退」地址共用一个缓存条目，避免每次调用都重新尝试已经失败的源；
+ * 键中带上地址本身，换地址（如自托管迁移）后不会读到旧记录。
+ */
+function cacheKeyFor(urls: string[]): string {
+	return urls.join('|');
+}
+
+/**
  * 回源校验间隔：
  * - CDN 响应带 ETag/Last-Modified（可发条件请求）时，每小时校验一次，
  *   未变更返回 304（响应体为空、仅几百字节），实现"不发版即可让全用户缓存失效"：
@@ -36,7 +46,7 @@ const refTableCache = new Map<string, Promise<RefTable>>();
 const REVALIDATE_WITH_VALIDATOR_MS = 60 * 60 * 1000;
 const REVALIDATE_NO_VALIDATOR_MS = 7 * 24 * 60 * 60 * 1000;
 /** CacheStorage 名称（递增版本号可使旧缓存整体失效） */
-const CACHE_NAME = 'ocs-font-decrypt-ref-table-v1';
+const CACHE_NAME = 'ocs-font-decrypt-ref-table-v2';
 
 interface RefTableCacheRecord {
 	/** 上次回源校验时间 */
@@ -235,20 +245,41 @@ async function fetchAndParseRefTable(url: string): Promise<RefTable> {
 }
 
 /**
- * 加载参考特征表（同一 URL 只加载一次；失败后清除缓存允许下次重试）
+ * 加载参考特征表（同一组地址只加载一次；失败后清除缓存允许下次重试）
  *
- * 缓存层级：内存（页面级） -> CacheStorage（跨会话，异步不阻塞主线程） -> CDN（条件请求校验）
+ * 缓存层级：内存（页面级） -> CacheStorage（跨会话，异步不阻塞主线程） -> 网络（条件请求校验）
  * 服务端更新文件后无需发版：校验间隔到期自动发现新版本，见 REVALIDATE_* 常量说明
+ *
+ * 多源：按 urls 顺序尝试（OCS Ren 为「自托管 → 上游 CDN」），
+ * 任一源成功即返回；全部失败时抛出最后一个错误。
  */
-export function loadRefTable(url: string): Promise<RefTable> {
-	let cached = refTableCache.get(url);
+export function loadRefTable(url: string, ...fallbackUrls: (string | undefined)[]): Promise<RefTable> {
+	const urls = [url, ...fallbackUrls].filter(
+		(u, i, all): u is string => typeof u === 'string' && u.length > 0 && all.indexOf(u) === i
+	);
+	const key = cacheKeyFor(urls);
+	let cached = refTableCache.get(key);
 	if (!cached) {
 		// 失败时清除缓存，避免缓存住 rejected Promise 导致后续永远失败（网络恢复后也无法重试）
-		cached = fetchAndParseRefTable(url).catch((err) => {
-			refTableCache.delete(url);
+		cached = loadFromSources(urls).catch((err) => {
+			refTableCache.delete(key);
 			throw err;
 		});
-		refTableCache.set(url, cached);
+		refTableCache.set(key, cached);
 	}
 	return cached;
+}
+
+/** 按顺序尝试各个源，全部失败时抛出最后一个错误 */
+async function loadFromSources(urls: string[]): Promise<RefTable> {
+	let lastError: unknown;
+	for (const url of urls) {
+		try {
+			return await fetchAndParseRefTable(url);
+		} catch (err) {
+			lastError = err;
+			console.warn('[font-decrypt] 特征表加载失败，尝试下一个源：', url, err);
+		}
+	}
+	throw lastError instanceof Error ? lastError : new Error('[font-decrypt] 特征表加载失败');
 }

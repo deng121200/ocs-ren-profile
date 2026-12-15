@@ -273,7 +273,7 @@ async function main() {
 		await assert.rejects(fixture.task, /fixture failure/);
 		assert.deepEqual(fixture.states, ['close']);
 	});
-	await test('generated install and metadata headers agree on Plus version, update endpoints and full-domain connect grants', () => {
+	await test('generated install and metadata headers agree on Ren identity, version, update endpoints and full-domain connect grants', () => {
 		const root = path.resolve(__dirname, '..');
 		const output = path.resolve(root, 'scripts', process.env.BUILD_PATH || '../dist');
 		const metadata = (file: string) => {
@@ -289,13 +289,18 @@ async function main() {
 		for (const field of ['version', 'namespace', 'updateURL', 'downloadURL', 'connect', 'grant'])
 			assert.deepEqual(script.get(field), meta.get(field));
 		assert.deepEqual(meta.get('version'), [version]);
-		assert.deepEqual(meta.get('namespace'), ['https://github.com/broken-star1999/ocsjs-plus']);
+		assert.deepEqual(meta.get('namespace'), ['https://github.com/deng121200/ocs-ren-profile']);
 		assert.deepEqual(meta.get('updateURL'), [
-			'https://github.com/broken-star1999/ocsjs-plus/releases/latest/download/ocs.meta.js'
+			'https://github.com/deng121200/ocs-ren-profile/releases/latest/download/ocs.meta.js'
 		]);
 		assert.deepEqual(meta.get('downloadURL'), [
-			'https://github.com/broken-star1999/ocsjs-plus/releases/latest/download/ocs.user.js'
+			'https://github.com/deng121200/ocs-ren-profile/releases/latest/download/ocs.user.js'
 		]);
+		// OCS Ren 身份：脚本名、作者署名与更新源必须一致，避免安装到 Plus 的更新通道
+		assert.deepEqual(meta.get('name'), ['OCS Ren 网课助手']);
+		assert.deepEqual(meta.get('author'), ['deng121200 (OCS Ren), broken-star1999 (OCS Plus), enncy (OCS)']);
+		assert.deepEqual(script.get('name'), meta.get('name'));
+		assert.deepEqual(script.get('author'), meta.get('author'));
 		assert.ok(meta.get('connect')!.includes('*'));
 		for (const grant of [
 			'GM_xmlhttpRequest',

@@ -22,6 +22,7 @@ import { matchBankSelections } from '../utils/bank-fallback';
 import { extractCxAIContent } from '../utils/ai-cx-mathjax';
 import { readCXQuestionTypeCode } from '../utils/cx-question-type';
 import { crackFont, collectChars, decryptElements, extractFontFromStyle, loadRefTable } from '../utils/font-decrypt';
+import { fontRefTableUrls } from '../utils/ren-assets';
 import { $modal, h, $store, MessageElement, Project, Script, $qs, $gm, $qsa, $ui, cors, $message } from 'easy-us';
 
 import { CommonEvents, CommonProject } from './common';
@@ -44,8 +45,10 @@ import { waitForElement, waitForMedia } from '../utils/study';
  * 超星 font-cxsecret 解密用的参考特征表（FRB2 位打包格式，wght 350/400 字重特征）。
  * 由官方 Source Han Sans Normal 字重离线生成（生成脚本见 .codebuddy/font_analysis/），
  * 与平台加密方式无关，无需随超星改字体而更新。
+ *
+ * 地址顺序：自托管（OCS Ren 仓库 public/）优先，上游 CDN 回退。
  */
-const CX_SECRET_REF_TABLE_URL = 'https://cdn.ocsjs.com/resources/font/font_ref_cx.bin';
+const [CX_SECRET_REF_TABLE_URL, CX_SECRET_REF_TABLE_FALLBACK_URL] = fontRefTableUrls('cx');
 
 const HIGHT_PLAYBACK_RATE_WARNS = [
 	'⚠️高倍速、夜间、白天大量运行 等情况\n可能导致学习记录清空/回退',
@@ -821,7 +824,7 @@ export const CXProject = Project.create({
 			],
 			onstart() {
 				// 页面加载即预下载特征表到缓存（不等 DOM 渲染），破解时无需等待网络
-				loadRefTable(CX_SECRET_REF_TABLE_URL).catch(() => undefined);
+				loadRefTable(CX_SECRET_REF_TABLE_URL, CX_SECRET_REF_TABLE_FALLBACK_URL).catch(() => undefined);
 			},
 			async oncomplete() {
 				await ensureCxFontDecrypted();
@@ -1693,6 +1696,7 @@ function crackCxFontOnce(doc: Document): Promise<Record<string, string> | undefi
 				// 只破解页面实际出现的字符（通常几十个），避免全字表扫描
 				const { map, details } = await crackFont(fontBuffer, collectChars(fonts), {
 					refTableUrl: CX_SECRET_REF_TABLE_URL,
+					refTableFallbackUrl: CX_SECRET_REF_TABLE_FALLBACK_URL,
 					onProgress: (done, total) => console.log(`加密文字识别中 ${done}/${total}`)
 				});
 				const lowMargin = details.filter((d) => d.margin < 0.3);

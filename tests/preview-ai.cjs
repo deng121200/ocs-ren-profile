@@ -40,10 +40,10 @@ const longUpdateNotes = [
 	'',
 	'**长日志结束标记 LONG-UPDATE-END**'
 ].join('\n');
-const html = `<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><title>OCS Plus · 本地模拟预览</title>
+const html = `<!doctype html><html lang="zh-CN"><meta charset="UTF-8"><title>OCS Ren · 本地模拟预览</title>
 <style>body{font:16px system-ui;background:#f1f5f9;padding:32px;color:#16324f}#fixture{max-width:420px;line-height:1.8}li{font-size:13px}#preview-mode{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483647;padding:6px 16px;border-radius:8px;background:#fff1cb;color:#795107;border:1px solid #e0ba60;font:13px system-ui;pointer-events:none;white-space:nowrap}</style>
 <div id="preview-mode" role="note">本地模拟预览 · AI 与更新响应均为模拟 · 请勿填写真实密钥</div>
-<main id="fixture"><h1>OCS Plus · 本地模拟预览</h1><p>右侧是实际脚本设置界面。模型列表按供应商地址分别模拟，示例模型不代表真实可用模型；所有请求均留在本地，仅用于验证交互流程。</p>
+<main id="fixture"><h1>OCS Ren · 本地模拟预览</h1><p>右侧是实际脚本设置界面。模型列表按供应商地址分别模拟，示例模型不代表真实可用模型；所有请求均留在本地，仅用于验证交互流程。</p>
 <p><button id="failure">切换为 401 错误</button></p>
 <section id="image-question"><p>图中有几个圆？请选择正确答案。</p><img width="140" height="70" src="/question.svg" alt="示例题图"><p>A. 1 个</p><p>B. 2 个</p></section>
 <p><button id="select-image">只选示例图片</button> <button id="select-question">选中整道示例题</button></p>
@@ -65,9 +65,9 @@ if(location.search.includes('legacy=1')){
 // Fixture only: expose the shadow DOM to browser automation; the installed script keeps its original closed root.
 const nativeAttachShadow=Element.prototype.attachShadow;Element.prototype.attachShadow=function(options){return nativeAttachShadow.call(this,{...options,mode:'open'})};
 window.unsafeWindow=window;
-window.GM_info={script:{name:'OCS Plus 网课助手',version:'${
+window.GM_info={script:{name:'OCS Ren 网课助手',version:'${
 	require('../package.json').version
-}',namespace:'ocsjs-plus'},scriptHandler:'UI fixture'};
+}',namespace:'ocs-ren-profile'},scriptHandler:'UI fixture'};
 if(location.search.includes('search=1')||location.search.includes('results=1')||location.search.includes('ensemble=1')){
  values.set('common.settings.aiProvidersMigrated',true);
  values.set('common.settings.imageOptimize',true);
@@ -150,7 +150,7 @@ window.GM_xmlhttpRequest=opts=>{
 		}/releases/download/v5.3.0/';
    const notes=mode==='empty'?'':mode==='long'?${JSON.stringify(
 			longUpdateNotes
-		)}:'## 模拟更新说明\\n\\n- 验证 OCS Plus 仓库更新界面\\n- 此版本仅用于本地模拟，不是实际发布';
+		)}:'## 模拟更新说明\\n\\n- 验证 OCS Ren 仓库更新界面\\n- 此版本仅用于本地模拟，不是实际发布';
    opts.onload({status:200,responseText:JSON.stringify({tag_name:'v5.3.0',draft:false,prerelease:false,
     body:notes,
     assets:mode==='pending'?[]:['ocs.user.js','ocs.meta.js'].map(name=>({name,state:'uploaded',size:100,browser_download_url:base+name}))})});return;
@@ -220,7 +220,7 @@ document.querySelector('#wide-results').onclick=async()=>{
 OCS.start({projects:[{name:'通用',scripts:{settings:OCS.CommonProject.scripts.settings,onlineSearch:OCS.CommonProject.scripts.onlineSearch,workResults:OCS.CommonProject.scripts.workResults,edgeMinimize:OCS.CommonProject.scripts.edgeMinimize,elementRegister:OCS.BackgroundProject.scripts.elementRegister,update:OCS.BackgroundProject.scripts.update,render:OCS.RenderScript}}],renderConfig:{
  renderScript:OCS.RenderScript,styles:[${JSON.stringify(
 		fs.readFileSync(path.join(root, 'dist/style.css'), 'utf8')
- )}],defaultPanelName:location.search.includes('updates=')?'background.update':location.search.includes('results=1')?'common.work-results':location.search.includes('search=1')?'common.online-search':'common.settings',title:'OCS Plus · 本地模拟预览'
+ )}],defaultPanelName:location.search.includes('updates=')?'background.update':location.search.includes('results=1')?'common.work-results':location.search.includes('search=1')?'common.online-search':'common.settings',title:'OCS Ren · 本地模拟预览'
 }});
 document.querySelector('#retry-example').onclick=async()=>{
  const button=document.querySelector('#retry-example');button.disabled=true;retryCalls.clear();

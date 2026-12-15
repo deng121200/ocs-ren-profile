@@ -1,7 +1,7 @@
 // Local user-journey paper. Configuration is performed through the actual OCS UI.
 // Credentials remain in the two bridge processes; the page stores dummy UI tokens only.
 (() => {
-	document.title = 'OCS Plus · 用户操作真实接口验收';
+	document.title = 'OCS Ren · 用户操作真实接口验收';
 	document.querySelector('#preview-mode').textContent = '真实 DeepSeek / MiMo 接口 · 本地独立试题 · 不提交课程';
 	const fixture = document.querySelector('#fixture');
 	fixture.style.maxWidth = '600px';

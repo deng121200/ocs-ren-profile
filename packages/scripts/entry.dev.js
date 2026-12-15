@@ -29,7 +29,7 @@ if (
 	return;
 }
 
-const { start, definedProjects, CommonProject, RenderScript, logoSvg } = OCS;
+const { start, definedProjects, CommonProject, RenderScript, logoSvg, checkCoexist } = OCS;
 
 // 预设题库配置设备授权流渠道（OAuth 2.0 Device Authorization Grant，配置经 GM 加密通道同步，全程不在当前页面暴露）
 // 本地调试：issuer 指向本地题库服务；联调上线前需改回 https://tk.enncy.cn 并同步到 entry.js / entry.common.js
@@ -44,6 +44,12 @@ const infos = GM_info;
 (function () {
 	'use strict';
 
+	// 共存保护：同页已有 OCS Plus / 官方 OCS 时询问用户，取消则本次不运行
+	if (!checkCoexist().proceed) {
+		console.warn('[OCS Ren] 同页已运行其他 OCS 脚本，本次不启动。');
+		return;
+	}
+
 	const projects = definedProjects();
 
 	// 运行脚本
@@ -54,7 +60,7 @@ const infos = GM_info;
 			renderScript: RenderScript,
 			styles: [GM_getResourceText('STYLE')],
 			defaultPanelName: CommonProject.scripts.guide.namespace,
-			title: `${logoSvg} OCS Plus <span style="font-size: 12px; color: #969696;">DEV v${infos.script.version}</span>`
+			title: `${logoSvg} OCS Ren <span style="font-size: 12px; color: #969696;">DEV v${infos.script.version}</span>`
 		},
 		updatePage: OCS.PLUS_RELEASES_URL
 	});
