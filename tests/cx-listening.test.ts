@@ -116,6 +116,8 @@ function loadListeningHelpers() {
 		'getGroupItemOptions',
 		'getGroupItemTextFields',
 		'isGroupItemTextFilled',
+		'isGroupJudgementItem',
+		'getGroupJudgementChoice',
 		'getGroupOptionLetters',
 		'groupSubItemMark',
 		'parseGroupSubItemMark',
@@ -155,6 +157,7 @@ function loadListeningHelpers() {
 		$qsa,
 		extractTextWithImages,
 		splitAnswer: sourceCore.splitAnswer,
+		resolveJudgement: sourceCore.resolveJudgement,
 		console,
 		/** 随机兜底会写日志面板，测试中用收集器代替 */
 		$console: { log: (...args: any[]) => capturedLogs.push(args.join(' ')) },
@@ -257,6 +260,8 @@ function loadChapterWorkCallback() {
 		'getGroupItemOptions',
 		'getGroupItemTextFields',
 		'isGroupItemTextFilled',
+		'isGroupJudgementItem',
+		'getGroupJudgementChoice',
 		'getGroupOptionLetters',
 		'groupSubItemMark',
 		'parseGroupSubItemMark',
@@ -301,6 +306,7 @@ function loadChapterWorkCallback() {
 		matchBankSelections,
 		readCXQuestionTypeCode,
 		splitAnswer: sourceCore.splitAnswer,
+		resolveJudgement: sourceCore.resolveJudgement,
 		getOrderByChar: sourceCore.getOrderByChar,
 		createDefaultQuestionResolver: sourceCore.createDefaultQuestionResolver
 	};
@@ -622,6 +628,16 @@ async function main() {
 				'#'
 			]);
 			assert.equal(result.finish, false);
+			host.remove();
+		});
+
+		await test('判断题子题（qtype=3）在听力题中仍整组失败，v1.0.1 行为不变', async () => {
+			const { host, items } = mountFixture();
+			items[1].querySelector('ul')!.setAttribute('qtype', '3');
+			const result = await helpers.groupHandle([{ name: 'bank', results: [{ question: 'q', answer: 'A#B' }] }], items, [
+				'#'
+			]);
+			assert.equal(result.finish, false, '听力题不因判断题子题扩大作答范围');
 			host.remove();
 		});
 

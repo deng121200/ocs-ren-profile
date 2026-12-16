@@ -363,7 +363,73 @@ AI 仍可作答；`getGroupPassage` 保留作为兜底（若未来超星把材�
 - 目录页 `toOld()` 定义在跨源 iframe 内，外层与 Playwright 均无法直接调用；点击目录项会被自动学习拉回当前进度章节。
 - 测验页 URL 含 `enc`，与章节绑定；跨章节复用同一个 `enc` 会返回「温馨提示 [3003] 没有此页面访问权限」。
 
-## 6. 非选项型子题策略（已定）
+## 6. 判断题子题（qtype=3）分支 — v1.0.5
+
+### 6.1 缺陷与根因
+
+用户反馈《高职英语一》4.7 Extensive Reading 的章节测验「任务点未完成」且被自动学习跳过。
+真机采集（2026-12-16，`chapterId=1195655481`，CDP 主世界只读）确认：第 1 题阅读理解（`answertype=15`）的
+**5 个子题全部是判断题**，题组管线把它们判为「不可作答」，整组直接 `finish: false`。
+
+三处同时失效：
+
+| 位置 | 原行为 |
+| --- | --- |
+| `isChoiceItem` | 只认 `qtype 0/1`，判断题落到「不可作答」；`isTextItem` 也找不到 textarea/UEditor |
+| `searchGroupSubAnswers` | 只对 `qtype 0/1` 发子题级请求，判断题一次请求都不发 |
+| `getGroupItemOptions` | 用 `span.num_option[data]` 当选项字母，判断题取到的是 `true/false` 而不是 `A/B`，组级选项文本变成 `true. 对` |
+
+**跳过链路**：第 1 题 `finish:false` → 完成率 50% < 默认提交率 80 → 只保存不提交 → 状态停在「待完成」
+→ 自动学习判定本节无未完成任务并跳走。
+
+### 6.2 真机结构
+
+| 项 | 真机值 |
+| --- | --- |
+| 子题类型 | `input[name=readCompreHension-childType]` = `3`，`i.index` = `(1) [判断题]` |
+| 选项组 | `ul.Zy_ulTop.w-top.fl.readingItem406676776`，**`qtype="3"`** |
+| 选项 | `li.font-cxsecret.before-after[onclick="addChoice(this);"]` > `label.fl.before` > `span.num_option[data="true"]`（文本 **A**）+ `a.fl.after`（文本 **对**）；另一项 `data="false"` / **B** / **错** |
+| 隐藏答案框 | `input#answer<qid>`，页面 `addChoice` 写入的是 `data` 值（`true`/`false`），单选语义 |
+| 选中态 | `span.num_option.check_answer`（与选项型一致） |
+
+### 6.3 本次改动
+
+集中在 `packages/scripts/src/projects/cx.ts`，**core 零改动**：
+
+| 项 | 说明 |
+| --- | --- |
+| `getGroupItemOptions` | 选项字母**优先取 `span` 文本**（`A/B`）；单选/多选子题 `data` 与文本一致，行为不变 |
+| `isGroupJudgementItem` | 新增：`ul qtype=3` 或 `childType=3`，且恰有两个选项 |
+| `getGroupJudgementChoice` | 新增：答案 → 选项 `li`，三级解析 **字母 → `data` 语义锚点 → 选项文本** |
+| 子题级搜题 | 判断题按 `judgement` 契约请求（`option_count=2`），core 会把答案归一为「正确/错误」 |
+| `groupHandle` | 子题类型扩为四类；判断题纳入可作答、完成判定与随机兜底；`bankMatch` 改走语义解析 |
+| 语义词表 | 复用 core `resolveJudgement`，不与 core 分叉 |
+
+**为什么以 `data` 为准**：`li` 带 `font-cxsecret`，字体解密未生效时「对/错」文本不可靠，
+而 `data` 属性不随字体变化。选项文本仅在锚点缺失时兜底。
+
+### 6.4 测试
+
+`tests/cx-reading.test.ts` 扩至 49 个场景（新增 16 个），fixture 按上表真机 DOM 1:1 构造。
+覆盖：识别与整组完成、字母取 span 文本、选项型字母来源不变、组级选项文本 `A. 对 / B. 错`、
+`judgement` 契约请求、AI「正确/错误」映射、题库字母与 `true/false` 答案、
+文本被改写时仍按 `data` 定位、无法解析时不误填、重复运行不取消、
+三类混合题组互不干扰、随机兜底只补未作答、章节回调路由。
+
+**两项反向验证**：临时让 `isGroupJudgementItem` 返回 `false`，断言「缺陷版本不得完成、不得写入答案」，
+确认测试锁得住缺陷而非恒真。
+
+`tests/cx-listening.test.ts` 新增「判断题子题在听力题中仍整组失败」断言（36 场景），
+锁定 v1.0.1 行为不变。回归：`npm test` 全量退出码 0，`tsc`（utils + core + scripts）、ESLint、Prettier 全绿。
+
+### 6.5 仍未验证
+
+- **真机作答效果待用户自测**：v1.0.5 发布后由用户在真实课程页面验证 5 个判断题子题全部选中、
+  隐藏框写入 `true/false`、完成率 100%、状态由「待完成」变为已完成。
+- **页面是否加载 cxsecret 加密字体仍未确认**：`data` 锚点已按防御性设计覆盖该风险。
+- 整卷（作业/考试）路径的题组结构未采集，本次不涉及。
+
+## 7. 非选项型子题策略（已定）
 
 **阅读理解**：跳过不可作答子题（简答题 `qtype=4`、缺选项组），其余子题正常作答。
 只有当**全部**子题都不可作答时才返回 `finish: false`。

@@ -101,6 +101,55 @@ function buildEssaySubItem(index: number, stem: string) {
 	);
 }
 
+/**
+ * 判断题子题：真机形态（2026-12-16 采集，chapterId=1195655481）。
+ * childType=3 / ul.Zy_ulTop.w-top.fl qtype=3 / li.font-cxsecret.before-after[onclick=addChoice]
+ * span.num_option[data=true|false] 文本为 A / B，a.after 文本为「对」/「错」。
+ */
+function buildJudgementSubItem(index: number, stem: string) {
+	const qid = '1item' + index;
+	const li = (value: string, letter: string, text: string) =>
+		'<li class="font-cxsecret before-after" onclick="addChoice(this);" qid="' +
+		qid +
+		'" qtype="15" questionId="1">' +
+		'<label class="fl before"><span class="num_option choice' +
+		qid +
+		'" tabindex="-1" name="answer1" data="' +
+		value +
+		'">' +
+		letter +
+		'</span></label>' +
+		'<a tabindex="-1" href="javascript:void(0);" class="fl after">' +
+		text +
+		'</a><div class="clear"></div></li>';
+	return (
+		'<div class="readCompreHensionItem">' +
+		'<input type="hidden" name="readCompreHension-childType" value="3" />' +
+		'<input type="hidden" name="readCompreHension-childId" value="' +
+		qid +
+		'" />' +
+		'<div class="clear"><i class="index">(' +
+		(index + 1) +
+		') [判断题]</i>' +
+		'<div class="clearfix"><p><span>' +
+		stem +
+		'</span></p></div></div>' +
+		'<input type="hidden" id="answer' +
+		qid +
+		'" name="answer' +
+		qid +
+		'" value="" data="1" />' +
+		'<ul class="Zy_ulTop w-top fl readingItem1" itemId="' +
+		qid +
+		'" data="1' +
+		qid +
+		'" qtype="3">' +
+		li('true', 'A', '对') +
+		li('false', 'B', '错') +
+		'</ul></div>'
+	);
+}
+
 const READING_FIXTURE =
 	'<div class="singleQuesId" id="question1" data="1">' +
 	'<div class="TiMu newTiMu" data="15">' +
@@ -165,9 +214,9 @@ function resetSubSearch() {
 	for (const key of Object.keys(subAnswerByStem)) delete subAnswerByStem[key];
 }
 
-function loadReadingHelpers() {
+function loadReadingHelpers(mutate?: (source: string) => string) {
 	const filename = path.resolve(__dirname, '../packages/scripts/src/projects/cx.ts');
-	const source = fs.readFileSync(filename, 'utf8');
+	const source = mutate ? mutate(fs.readFileSync(filename, 'utf8')) : fs.readFileSync(filename, 'utf8');
 	const ast = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
 	const wanted = [
 		'getQuestionType',
@@ -175,10 +224,13 @@ function loadReadingHelpers() {
 		'getGroupItemOptions',
 		'getGroupItemTextFields',
 		'isGroupItemTextFilled',
+		'isGroupJudgementItem',
+		'getGroupJudgementChoice',
 		'getGroupOptionLetters',
 		'getGroupPassage',
 		'groupSubItemMark',
 		'parseGroupSubItemMark',
+		'buildGroupOptionsText',
 		'searchGroupSubAnswers',
 		'groupHandle'
 	];
@@ -204,7 +256,7 @@ function loadReadingHelpers() {
 		kindLabels.join('\n') +
 			'\n' +
 			declarations.join('\n') +
-			'\nglobalThis.__reading = { getQuestionType, getGroupItemStem, getGroupItemOptions, getGroupOptionLetters, getGroupPassage, groupSubItemMark, parseGroupSubItemMark, searchGroupSubAnswers, groupHandle };',
+			'\nglobalThis.__reading = { getQuestionType, getGroupItemStem, getGroupItemOptions, isGroupJudgementItem, getGroupJudgementChoice, getGroupOptionLetters, getGroupPassage, groupSubItemMark, parseGroupSubItemMark, buildGroupOptionsText, searchGroupSubAnswers, groupHandle };',
 		{ compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.None } }
 	).outputText;
 	const context: any = {
@@ -213,6 +265,7 @@ function loadReadingHelpers() {
 		$qsa,
 		extractTextWithImages,
 		splitAnswer: sourceCore.splitAnswer,
+		resolveJudgement: sourceCore.resolveJudgement,
 		console,
 		$console: {
 			log: (...args: any[]) => capturedLogs.push(args.join(' ')),
@@ -263,6 +316,14 @@ function loadReadingHelpers() {
 	require('node:vm').runInNewContext(compiled, context);
 	return context.__reading as {
 		getQuestionType: (val: number) => string | undefined;
+		getGroupItemOptions: (item?: HTMLElement) => {
+			list?: HTMLElement;
+			qtype: string;
+			options: Map<string, HTMLElement>;
+		};
+		isGroupJudgementItem: (item?: HTMLElement) => boolean;
+		getGroupJudgementChoice: (item: HTMLElement | undefined, answer: string) => HTMLElement | undefined;
+		buildGroupOptionsText: (items: HTMLElement[], images: string[]) => string;
 		getGroupPassage: (root?: HTMLElement) => { text: string; images: string[] };
 		groupSubItemMark: (index: number, kind?: string) => string;
 		parseGroupSubItemMark: (name: string, kind?: string) => number;
@@ -283,9 +344,9 @@ function loadReadingHelpers() {
 }
 
 /** 提取章节答题器真实的 work 回调，验证题型码 15 被路由到题组分支 */
-function loadChapterWorkCallback() {
+function loadChapterWorkCallback(mutate?: (source: string) => string) {
 	const filename = path.resolve(__dirname, '../packages/scripts/src/projects/cx.ts');
-	const source = fs.readFileSync(filename, 'utf8');
+	const source = mutate ? mutate(fs.readFileSync(filename, 'utf8')) : fs.readFileSync(filename, 'utf8');
 	const ast = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
 
 	const workCallbacks: string[] = [];
@@ -313,6 +374,8 @@ function loadChapterWorkCallback() {
 		'getGroupItemOptions',
 		'getGroupItemTextFields',
 		'isGroupItemTextFilled',
+		'isGroupJudgementItem',
+		'getGroupJudgementChoice',
 		'getGroupOptionLetters',
 		'groupSubItemMark',
 		'parseGroupSubItemMark',
@@ -356,6 +419,7 @@ function loadChapterWorkCallback() {
 		matchBankSelections,
 		readCXQuestionTypeCode,
 		splitAnswer: sourceCore.splitAnswer,
+		resolveJudgement: sourceCore.resolveJudgement,
 		getOrderByChar: sourceCore.getOrderByChar,
 		createDefaultQuestionResolver: sourceCore.createDefaultQuestionResolver
 	};
@@ -435,6 +499,68 @@ function mountMixedFixture() {
 			'Because he missed the bus.'
 		]) +
 		buildSubItem(1, 'How long did the doctor ask Tom to rest?', ['For two days.', 'For one week.']) +
+		buildEssaySubItem(2, 'What is your opinion about passion?') +
+		'</div></div></div>' +
+		'<input type="hidden" id="answertype1" name="answertype1" data="1" value="15" />' +
+		'</div>';
+	document.body.append(host);
+	installPageAddChoice(host);
+	hydrateEditorFrames(host);
+	const root = host.querySelector<HTMLElement>('.TiMu')!;
+	return {
+		host,
+		root,
+		items: Array.from(root.querySelectorAll<HTMLElement>('.readCompreHensionItem')),
+		answers: () =>
+			Array.from(root.querySelectorAll<HTMLInputElement>('input[id^="answer"]:not([id^="answertype"])')).map(
+				(input) => input.value
+			)
+	};
+}
+
+/** 判断题题组：两个判断题子题，与真机结构同构 */
+function mountJudgementFixture() {
+	const host = document.createElement('section');
+	host.innerHTML =
+		'<div class="TiMu newTiMu" data="15">' +
+		'<div class="Zy_TItle clearfix"><div class="clearfix font-cxsecret fontLabel">' +
+		'<span class="newZy_TItle">【阅读理解】</span>' +
+		'<p><span>Decide whether the following statements are True or False.</span></p></div></div>' +
+		'<div class="clearfix"><div class="readComprehensionQues" data="1">' +
+		'<div class="readcomprehension_content">' +
+		buildJudgementSubItem(0, 'If your score of the quiz is 15, you are a terrible planner.') +
+		buildJudgementSubItem(1, 'A terrible planner is suggested to take a time management course.') +
+		'</div></div></div>' +
+		'<input type="hidden" id="answertype1" name="answertype1" data="1" value="15" />' +
+		'</div>';
+	document.body.append(host);
+	installPageAddChoice(host);
+	hydrateEditorFrames(host);
+	const root = host.querySelector<HTMLElement>('.TiMu')!;
+	return {
+		host,
+		root,
+		items: Array.from(root.querySelectorAll<HTMLElement>('.readCompreHensionItem')),
+		answers: () =>
+			Array.from(root.querySelectorAll<HTMLInputElement>('input[id^="answer"]:not([id^="answertype"])')).map(
+				(input) => input.value
+			)
+	};
+}
+
+/** 三类混合题组：选项型 + 判断题 + 简答题 */
+function mountTripleFixture() {
+	const host = document.createElement('section');
+	host.innerHTML =
+		'<div class="TiMu newTiMu" data="15">' +
+		'<div class="Zy_TItle clearfix"><div class="clearfix fontLabel"><span class="newZy_TItle">【阅读理解】</span></div></div>' +
+		'<div class="clearfix"><div class="readComprehensionQues" data="1">' +
+		'<div class="readcomprehension_content">' +
+		buildSubItem(0, 'According to the passage, why was Tom absent?', [
+			'Because he was ill.',
+			'Because he missed the bus.'
+		]) +
+		buildJudgementSubItem(1, 'A terrible planner is suggested to take a time management course.') +
 		buildEssaySubItem(2, 'What is your opinion about passion?') +
 		'</div></div></div>' +
 		'<input type="hidden" id="answertype1" name="answertype1" data="1" value="15" />' +
@@ -870,6 +996,207 @@ async function main() {
 				0,
 				'简答题没有题干可问时不发请求'
 			);
+		});
+
+		await test('判断题子题被识别为可作答，整组不再放弃', async () => {
+			const { items } = mountJudgementFixture();
+			assert.equal(helpers.isGroupJudgementItem(items[0]), true, 'qtype=3 的子题必须识别为判断题');
+			assert.equal(helpers.isGroupJudgementItem(items[1]), true);
+			const result = await helpers.groupHandle([], items, ['#'], 'reader');
+			assert.equal(result.finish, true, '判断题题组不得再整组返回未完成');
+		});
+
+		await test('判断题选项字母取 span 文本 A/B，data 保留为语义锚点', () => {
+			const { items } = mountJudgementFixture();
+			const { options } = helpers.getGroupItemOptions(items[0]);
+			assert.deepEqual([...options.keys()], ['A', 'B'], '字母必须取 span 文本而不是 data 的 true/false');
+			assert.equal(options.get('A')!.querySelector('span')!.getAttribute('data'), 'true');
+			assert.equal(options.get('B')!.querySelector('span')!.getAttribute('data'), 'false');
+		});
+
+		await test('选项型子题字母来源不变，data 与文本一致', () => {
+			const { items } = mountFixture();
+			for (const item of items) {
+				const { options } = helpers.getGroupItemOptions(item);
+				for (const [letter, li] of options) {
+					const span = li.querySelector('span')!;
+					assert.equal(span.getAttribute('data'), letter, '单选/多选子题 data 与字母一致');
+					assert.equal(span.textContent!.trim(), letter);
+				}
+			}
+		});
+
+		await test('组级选项文本输出 A. 对 / B. 错', () => {
+			const { items } = mountJudgementFixture();
+			const text = helpers.buildGroupOptionsText(items, []);
+			assert.match(text, /\(1\)\nA\. 对\nB\. 错/, '选项文本必须按字母输出，实际 ' + text);
+		});
+
+		await test('判断题子题按 judgement 契约发子题级请求', async () => {
+			const { items } = mountJudgementFixture();
+			resetSubSearch();
+			subAnswerByStem['terrible planner'] = { answers: ['正确'] };
+			subAnswerByStem['time management course'] = { answers: ['错误'] };
+			await helpers.searchGroupSubAnswers(items, makeSubCtx(), [AI_WRAPPER], 'reader', { text: '', images: [] });
+			assert.equal(subSearchRequests.length, 2, '每个判断题子题各发一次请求');
+			for (const req of subSearchRequests) {
+				assert.equal(req.type, 'judgement', '判断题子题必须按 judgement 请求，实际 ' + req.type);
+				assert.equal(req.optionCount, 2, '判断题声明两个选项');
+			}
+		});
+
+		await test('AI 返回「正确」→ 选中 data=true，隐藏框写入 true', async () => {
+			const { items, answers } = mountJudgementFixture();
+			const subInfos = [
+				{
+					name: 'AI · test（阅读子题 1）',
+					results: [{ question: 'q', answer: '正确', extra_data: { ai: true, ai_native: true, answers: ['正确'] } }]
+				},
+				{
+					name: 'AI · test（阅读子题 2）',
+					results: [{ question: 'q', answer: '错误', extra_data: { ai: true, ai_native: true, answers: ['错误'] } }]
+				}
+			];
+			const result = await helpers.groupHandle(subInfos, items, ['#'], 'reader');
+			assert.equal(result.finish, true);
+			assert.deepEqual(answers(), ['true', 'false'], '隐藏框必须写入 span 的 data 值');
+		});
+
+		await test('题库答案 A/B 按字母选中判断题', async () => {
+			const { items, answers } = mountJudgementFixture();
+			const infos = [{ name: 'bank', results: [{ question: 'q', answer: 'A#B' }] }];
+			const result = await helpers.groupHandle(infos, items, ['#'], 'reader');
+			assert.equal(result.finish, true);
+			assert.deepEqual(answers(), ['true', 'false']);
+		});
+
+		await test('题库答案 true/false 按语义锚点选中', async () => {
+			const { items, answers } = mountJudgementFixture();
+			const infos = [{ name: 'bank', results: [{ question: 'q', answer: 'false#true' }] }];
+			const result = await helpers.groupHandle(infos, items, ['#'], 'reader');
+			assert.equal(result.finish, true);
+			assert.deepEqual(answers(), ['false', 'true'], '按语义锚点选中，不依赖字母顺序');
+		});
+
+		await test('选项文本被改写时仍按 data 锚点定位（防御字体加密）', async () => {
+			const { items, answers } = mountJudgementFixture();
+			items.forEach((item) => {
+				item.querySelectorAll('a.after').forEach((a) => {
+					a.textContent = '庝';
+				});
+			});
+			const infos = [{ name: 'bank', results: [{ question: 'q', answer: '正确#错误' }] }];
+			const result = await helpers.groupHandle(infos, items, ['#'], 'reader');
+			assert.equal(result.finish, true, '文本不可读时仍必须能按 data 作答');
+			assert.deepEqual(answers(), ['true', 'false']);
+		});
+
+		await test('判断题答案无法解析时整组不误填', async () => {
+			const { items, answers } = mountJudgementFixture();
+			assert.equal(helpers.getGroupJudgementChoice(items[0], '无法判断'), undefined, '语义不明的答案不得定位到选项');
+			assert.equal(helpers.getGroupJudgementChoice(items[0], ''), undefined, '空答案不得定位到选项');
+			assert.equal(helpers.getGroupJudgementChoice(items[0], 'Z'), undefined, '不存在的字母不得定位到选项');
+			const infos = [{ name: 'bank', results: [{ question: 'q', answer: '无法判断#随便' }] }];
+			const result = await helpers.groupHandle(infos, items, ['#'], 'reader');
+			assert.equal(result.finish, true, '解析失败时交给随机兜底');
+			for (const value of answers()) {
+				assert.ok(['true', 'false'].includes(value), '兜底只能落在真实选项内，实际 ' + value);
+			}
+		});
+
+		await test('已选中的判断题重复运行不被取消', async () => {
+			const { items, answers } = mountJudgementFixture();
+			const infos = [{ name: 'bank', results: [{ question: 'q', answer: '正确#错误' }] }];
+			await helpers.groupHandle(infos, items, ['#'], 'reader');
+			await helpers.groupHandle(infos, items, ['#'], 'reader');
+			assert.deepEqual(answers(), ['true', 'false'], 'addChoice 为切换语义，已选项不得被再次点击取消');
+		});
+
+		await test('三类混合题组：选项型 + 判断题 + 简答题互不干扰', async () => {
+			const { items, answers } = mountTripleFixture();
+			const infos = [{ name: 'bank', results: [{ question: 'q', answer: 'B#正确#My passion is reading.' }] }];
+			const result = await helpers.groupHandle(infos, items, ['#'], 'reader');
+			assert.equal(result.finish, true, '混合题组必须整组完成');
+			assert.equal(answers()[0], 'B', '选项型子题按字母写入');
+			assert.equal(answers()[1], 'true', '判断题子题按语义写入 data 值');
+			const textarea = items[2].querySelector('textarea') as HTMLTextAreaElement;
+			assert.equal(textarea.value, 'My passion is reading.', '简答题子题照常写入');
+		});
+
+		await test('判断题无任何答案时走随机兜底，且只补未作答子题', async () => {
+			const { items, answers } = mountJudgementFixture();
+			const subInfos = [
+				{
+					name: 'AI · test（阅读子题 1）',
+					results: [{ question: 'q', answer: '正确', extra_data: { ai: true, ai_native: true, answers: ['正确'] } }]
+				},
+				{ name: 'AI · test（阅读子题 2）', results: [], error: 'AI 无法确定答案' }
+			];
+			for (let round = 0; round < 12; round++) {
+				const fresh = mountJudgementFixture();
+				const result = await helpers.groupHandle(subInfos, fresh.items, ['#'], 'reader');
+				assert.equal(result.finish, true);
+				assert.equal(fresh.answers()[0], 'true', '已答子题不得被随机顶替');
+				assert.ok(['true', 'false'].includes(fresh.answers()[1]), '随机结果必须落在真实选项内');
+				fresh.host.remove();
+			}
+			assert.ok(
+				answers().every((value) => value === ''),
+				'原 fixture 不受影响'
+			);
+		});
+
+		await test('章节答题器把判断题题组路由到题组分支并完成', async () => {
+			const { root, answers } = mountJudgementFixture();
+			const chapterWork = loadChapterWorkCallback();
+			const typeInput = root.querySelector<HTMLInputElement>('input[id^="answertype"]')!;
+			const result = await chapterWork({
+				root,
+				type: 'reader',
+				answerSeparators: ['===', '#', '---', '###', '|', ';', '；'],
+				elements: {
+					type: [typeInput],
+					options: Array.from(root.querySelectorAll<HTMLElement>('ul li .after')),
+					listeningItems: Array.from(root.querySelectorAll<HTMLElement>('.readCompreHensionItem'))
+				},
+				searchInfos: [{ name: 'bank', results: [{ question: 'q', answer: '正确#错误' }] }]
+			});
+			assert.equal(result.finish, true, '章节答题器必须完成判断题题组');
+			assert.deepEqual(answers(), ['true', 'false']);
+		});
+
+		await test('反向验证：判断题判定失效时不得完成、不得写入答案', async () => {
+			const broken = loadReadingHelpers((source) =>
+				source.replace(/return qtype === '3' \|\| \(childType\?\.value \?\? ''\)\.trim\(\) === '3';/, 'return false;')
+			);
+			assert.equal(broken.isGroupJudgementItem(undefined), false);
+			const { items, answers } = mountJudgementFixture();
+			assert.equal(broken.isGroupJudgementItem(items[0]), false, '注入缺陷后判断题不得被识别');
+			const infos = [{ name: 'bank', results: [{ question: 'q', answer: '正确#错误' }] }];
+			const result = await broken.groupHandle(infos, items, ['#'], 'reader');
+			assert.equal(result.finish, false, '缺陷版本不得完成判断题题组');
+			assert.deepEqual(answers(), ['', ''], '缺陷版本不得写入答案');
+		});
+
+		await test('反向验证：章节回调在判断题判定失效时不得完成', async () => {
+			const brokenWork = loadChapterWorkCallback((source) =>
+				source.replace(/return qtype === '3' \|\| \(childType\?\.value \?\? ''\)\.trim\(\) === '3';/, 'return false;')
+			);
+			const { root, answers } = mountJudgementFixture();
+			const typeInput = root.querySelector<HTMLInputElement>('input[id^="answertype"]')!;
+			const result = await brokenWork({
+				root,
+				type: 'reader',
+				answerSeparators: ['===', '#', '---', '###', '|', ';', '；'],
+				elements: {
+					type: [typeInput],
+					options: Array.from(root.querySelectorAll<HTMLElement>('ul li .after')),
+					listeningItems: Array.from(root.querySelectorAll<HTMLElement>('.readCompreHensionItem'))
+				},
+				searchInfos: [{ name: 'bank', results: [{ question: 'q', answer: '正确#错误' }] }]
+			});
+			assert.equal(result.finish, false, '缺陷版本章节回调不得完成判断题题组');
+			assert.deepEqual(answers(), ['', ''], '缺陷版本不得写入答案');
 		});
 
 		console.log('CX reading: ' + checks + ' scenarios passed.');

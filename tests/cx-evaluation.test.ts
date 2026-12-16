@@ -168,7 +168,9 @@ const EVALUATION_DEPS = [
 	'warnUnknownCXQuestionType',
 	'readerAndFillHandle',
 	'collectGroupSubQuestionStems',
-	'getGroupItemStem'
+	'getGroupItemStem',
+	'isGroupJudgementItem',
+	'getGroupJudgementChoice'
 ];
 
 function loadEvaluationSource(mutate?: (source: string) => string) {
@@ -247,6 +249,7 @@ function loadEvaluationSource(mutate?: (source: string) => string) {
 		removeRedundantWords,
 		StringUtils: sourceCore.StringUtils,
 		splitAnswer: sourceCore.splitAnswer,
+		resolveJudgement: sourceCore.resolveJudgement,
 		getOrderByChar: sourceCore.getOrderByChar,
 		readCXQuestionTypeCode,
 		createDefaultQuestionResolver: sourceCore.createDefaultQuestionResolver,

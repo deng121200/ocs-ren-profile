@@ -5,6 +5,7 @@ import {
 	$,
 	StringUtils,
 	createDefaultQuestionResolver,
+	resolveJudgement,
 	DefaultWork,
 	splitAnswer,
 	domSearch,
@@ -2654,8 +2655,11 @@ const JobRunner = {
 						if (String(ctx.type) === 'listening' || String(ctx.type) === 'reader') {
 							const items = (ctx.elements.listeningItems || []) as HTMLElement[];
 							return matchBankSelections(infos, items.length, (answer, index) => {
+								const item = items[index];
+								/** 判断题子题：答案按语义解析（字母 / data 锚点 / 选项文本） */
+								if (isGroupJudgementItem(item)) return !!getGroupJudgementChoice(item, answer);
 								const letters = getGroupOptionLetters(answer);
-								const { options } = getGroupItemOptions(items[index]);
+								const { options } = getGroupItemOptions(item);
 								return letters.length > 0 && letters.every((letter) => options.has(letter));
 							});
 						}
@@ -3415,11 +3419,72 @@ function getGroupItemOptions(item: HTMLElement | undefined) {
 	const options = new Map<string, HTMLElement>();
 	if (list) {
 		$qsa<HTMLElement>(list, 'li').forEach((li) => {
-			const letter = $qs(li, 'span.num_option[data], span.num_option_dx[data]')?.getAttribute('data');
+			const span = $qs(li, 'span.num_option[data], span.num_option_dx[data]');
+			if (!span) return;
+			const data = span.getAttribute('data')?.trim() ?? '';
+			/**
+			 * 选项字母优先取 span 文本：判断题子题的 data 是语义锚点（true/false）而不是字母，
+			 * 单选/多选子题的 data 与文本一致，取文本不改变既有行为。
+			 */
+			const text = span.textContent?.trim() ?? '';
+			const letter = /^[A-Za-z]$/.test(text) ? text.toUpperCase() : data;
 			if (letter && !options.has(letter)) options.set(letter, li);
 		});
 	}
 	return { list, qtype: list?.getAttribute('qtype') ?? '', options };
+}
+
+/**
+ * 判断题子题：ul qtype=3 或 childType=3，且恰有两个选项。
+ *
+ * 真机形态（2026-12-16 采集，chapterId=1195655481）：
+ *   div.readCompreHensionItem > input[name=readCompreHension-childType][value=3]
+ *     > ul.Zy_ulTop.w-top.fl.readingItem<id>[qtype="3"]
+ *       > li.font-cxsecret.before-after[onclick="addChoice(this);"]
+ *         > label.fl.before > span.num_option[data="true"|"false"]（文本 A / B）
+ *         > a.fl.after（文本 对 / 错）
+ */
+function isGroupJudgementItem(item: HTMLElement | undefined) {
+	const { list, qtype, options } = getGroupItemOptions(item);
+	if (!list || options.size !== 2) return false;
+	const childType = item ? $qs<HTMLInputElement>(item, 'input[name="readCompreHension-childType"]') : undefined;
+	return qtype === '3' || (childType?.value ?? '').trim() === '3';
+}
+
+/**
+ * 判断题子题的答案 → 应点击的选项 li。
+ *
+ * 三级解析：选项字母 → 语义锚点（span 的 data=true/false）→ 选项文本。
+ * 以 data 为准是因为 li 带 font-cxsecret：字体解密未生效时「对/错」文本不可靠，
+ * 而 data 属性不随字体变化。语义判定复用 core 的 resolveJudgement，词表不与 core 分叉。
+ * 解析不出返回 undefined，由调用方视为答案与题目不匹配。
+ */
+function getGroupJudgementChoice(item: HTMLElement | undefined, answer: string) {
+	const { options } = getGroupItemOptions(item);
+	if (options.size === 0) return undefined;
+	const raw = String(answer ?? '').trim();
+	if (!raw) return undefined;
+
+	/** 1. 选项字母：仅当答案本身是该子题真实存在的字母时采用 */
+	const letter = raw.replace(/[Ａ-Ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).toUpperCase();
+	if (/^[A-Z]$/.test(letter) && options.has(letter)) return options.get(letter);
+
+	/** 2. 语义锚点：把答案归一为正确/错误，再匹配 span 的 data */
+	const truth = resolveJudgement([[raw]], ['正确', '错误']);
+	if (!truth.finish || !truth.option) return undefined;
+	for (const li of options.values()) {
+		const data = $qs(li, 'span.num_option[data], span.num_option_dx[data]')?.getAttribute('data')?.trim().toLowerCase();
+		if (truth.option === '正确' && data === 'true') return li;
+		if (truth.option === '错误' && data === 'false') return li;
+	}
+
+	/** 3. 选项文本兜底：仅在锚点缺失时使用 */
+	for (const li of options.values()) {
+		const text = ($qs<HTMLElement>(li, 'a.after') ?? li).textContent?.trim() ?? '';
+		const classified = resolveJudgement([[text]], ['正确', '错误']);
+		if (classified.finish && classified.option === truth.option) return li;
+	}
+	return undefined;
 }
 
 /** 题组子题答案字母：兼容全角字母与多选合并答案（如 "AC"），非纯字母视为无法匹配 */
@@ -3495,10 +3560,12 @@ async function searchGroupSubAnswers(
 			try {
 				const { qtype, options } = getGroupItemOptions(item);
 				const isChoice = (qtype === '0' || qtype === '1') && options.size > 0;
+				/** 判断题子题（qtype 3）：按 judgement 契约请求，AI 答案会被 core 归一为「正确/错误」 */
+				const isJudgement = !isChoice && isGroupJudgementItem(item);
 				/** 文本型子题：简答题（qtype 4 等），答案是富文本或 textarea */
 				const { textarea, editorBody } = getGroupItemTextFields(item);
-				const isText = !isChoice && (!!textarea || !!editorBody);
-				if (!isChoice && !isText) return undefined;
+				const isText = !isChoice && !isJudgement && (!!textarea || !!editorBody);
+				if (!isChoice && !isJudgement && !isText) return undefined;
 
 				const titleImages: string[] = [...passage.images];
 				const stem = getGroupItemStem(item, titleImages);
@@ -3533,7 +3600,7 @@ async function searchGroupSubAnswers(
 					const sequential = letters.every((letter, position) => letter === String.fromCharCode(65 + position));
 
 					const built = await buildAnswererEnv({
-						type: qtype === '0' ? 'single' : 'multiple',
+						type: isJudgement ? 'judgement' : qtype === '0' ? 'single' : 'multiple',
 						title,
 						options: optionItems.map((option, position) => `${letters[position]}. ${option.text}`).join('\n'),
 						titleImages,
@@ -3590,11 +3657,17 @@ async function groupHandle(
 	};
 
 	/**
+	 * 判断题子题（qtype 3）：两个选项、data 为 true/false、文本为 A/B 与「对/错」。
+	 * 真机确认此前被误判为不可作答，整组直接 finish:false → 完成率 0% → 章节被跳过。
+	 */
+	const isJudgementItem = (index: number) => !isChoiceItem(index) && isGroupJudgementItem(items[index]);
+
+	/**
 	 * 文本型子题：简答题（qtype 4 等）没有选项与 addChoice，答案是 UEditor 富文本或 textarea。
 	 * 真机确认此前完全未填写，导致任务点无法完成、章节被跳过。
 	 */
 	const isTextItem = (index: number) => {
-		if (isChoiceItem(index)) return false;
+		if (isChoiceItem(index) || isJudgementItem(index)) return false;
 		const { textarea, editorBody } = getGroupItemTextFields(items[index]);
 		return !!textarea || !!editorBody;
 	};
@@ -3609,11 +3682,11 @@ async function groupHandle(
 	if (kind === 'listening' && groups.some((_, index) => !isChoiceItem(index))) {
 		return { finish: false };
 	}
-	const isAnswerable = (index: number) => isChoiceItem(index) || isTextItem(index);
+	const isAnswerable = (index: number) => isChoiceItem(index) || isJudgementItem(index) || isTextItem(index);
 	if (!groups.some((_, index) => isAnswerable(index))) return { finish: false };
 
 	const isItemAnswered = (index: number) =>
-		isChoiceItem(index)
+		isChoiceItem(index) || isJudgementItem(index)
 			? $qsa(items[index], '.check_answer, .check_answer_dx').length > 0
 			: isTextItem(index)
 			? isGroupItemTextFilled(items[index])
@@ -3685,6 +3758,10 @@ async function groupHandle(
 			) {
 				continue;
 			}
+			/** 判断题子题的答案必须能解析到真实选项，否则视为答案与题目不匹配 */
+			if (answers.some((answer, index) => isJudgementItem(index) && !getGroupJudgementChoice(items[index], answer))) {
+				continue;
+			}
 			/** 文本型子题必须有非空文本答案 */
 			if (answers.some((answer, index) => isTextItem(index) && !String(answer ?? '').trim())) {
 				continue;
@@ -3696,6 +3773,13 @@ async function groupHandle(
 						const li = groups[index].options.get(letter)!;
 						/** addChoice 为切换语义，已选中的选项再次点击会被取消 */
 						if (isSelected(li)) continue;
+						li.click();
+						await $.sleep(200);
+					}
+				} else if (isJudgementItem(index)) {
+					const li = getGroupJudgementChoice(items[index], answers[index]);
+					/** addChoice 为切换语义，已选中的选项再次点击会被取消 */
+					if (li && !isSelected(li)) {
 						li.click();
 						await $.sleep(200);
 					}
@@ -3727,6 +3811,21 @@ async function groupHandle(
 					candidates.push(data.answers as string[]);
 				}
 				candidates.push(splitAnswer(result.answer, answerSeparators));
+			}
+
+			/** 判断题子题：按语义解析出应点击的选项 */
+			if (isJudgementItem(index)) {
+				for (const answers of candidates) {
+					const li = getGroupJudgementChoice(items[index], String(answers[0] ?? ''));
+					if (!li) continue;
+					if (!isSelected(li)) {
+						li.click();
+						await $.sleep(200);
+					}
+					if (isItemAnswered(index)) break;
+				}
+				if (isItemAnswered(index)) break;
+				continue;
 			}
 
 			/** 文本型子题：整段文本即为答案，不做字母解析 */
