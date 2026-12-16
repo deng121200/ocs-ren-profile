@@ -1221,6 +1221,39 @@ function workOrExam(
 ) {
 	$message.info(`开始${type === 'work' ? '作业' : '考试'}`);
 
+	/**
+	 * 整卷页面骨架：旧版 `.questionLi` 与新版 `.singleQuesId > .TiMu[data]` 两套并存。
+	 * 新版整卷页里旧版选择器命中数为 0（2026-12-15 真机采集），必须按实际结构选骨架。
+	 */
+	const layout = detectCxExamLayout(document);
+
+	/**
+	 * 题目资源等待（移植章节测验的 countQuestionResources / waitForQuestionResources）：
+	 * 图片/视频/音频未就绪就开始搜题，图片题与图片连线题拿不到内容。
+	 * 整卷 worker 由 commonWork 同步创建，无法在建 worker 前 await，
+	 * 因此在搜题前置钩子里等待；超时或失败只告警并继续答题——
+	 * 整卷若因单个资源加载失败就整体退出，用户会白白丢掉作答时间。
+	 */
+	let cxExamResourcesReady: Promise<void> | undefined;
+	const waitCxExamResources = async () => {
+		if (!cxExamResourcesReady) {
+			const timeout = (Number(CommonProject.scripts.settings.cfg.resourceWaitTimeout) || 60) * 1000;
+			const count = countQuestionResources(document);
+			if (count > 2) {
+				$message.info({
+					content: `检测到 ${count} 个文件资源，正在等待加载（最长 ${timeout / 1000} 秒）...`,
+					duration: 5
+				});
+			}
+			cxExamResourcesReady = waitForQuestionResources(document, timeout).catch((err) => {
+				const msg = String(err instanceof Error ? err.message : err) + '，已跳过资源等待并继续答题。';
+				$console.warn(msg);
+				$message.warn({ content: msg, duration: 0 });
+			});
+		}
+		await cxExamResourcesReady;
+	};
+
 	if (preview_mode) {
 		CommonProject.scripts.workResults.methods.init({
 			questionPositionSyncHandlerType: 'cx'
@@ -1355,7 +1388,11 @@ function workOrExam(
 	// 这里跟章节测试的连线题不一样，章节测试是新版连线题
 	/** 新建答题器 */
 	const worker = new OCSWorker({
-		root: '.questionLi',
+		/**
+		 * 新版整卷用元素数组：非预览模式（禁止整卷预览的逐题页）会在答题过程中切换题目，
+		 * worker 每次 doWork 重新读取数组，页面重渲染后仍能取到当前题目。
+		 */
+		root: layout === 'modern' ? getCxExamRoots(document, layout) : '.questionLi',
 		elements: {
 			title: (root) =>
 				$qsa(
@@ -1377,19 +1414,83 @@ function workOrExam(
 			/** 阅读理解 */
 			reading: '.reading_answer',
 			/** 完形填空 */
-			filling: '.filling_answer'
+			filling: '.filling_answer',
+			/** 新版整卷：题组子题（听力题 19 / 阅读理解 15），与章节测验同构 */
+			listeningItems: '.readComprehensionQues .readCompreHensionItem'
 		},
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
-		/** 默认搜题方法构造器 */
-		answerer: answerQuestion,
+		/**
+		 * 默认搜题方法构造器。
+		 *
+		 * 资源等待挂在这一层而不是 createAnswerer 内部：整卷 worker 由 commonWork 同步创建，
+		 * 无法在建 worker 前 await；同时 cx-mathjax-ai-compat 会用 AST 单独提取搜题区域执行，
+		 * 在那里引用闭包变量会变成 ReferenceError。
+		 */
+		answerer: async (elements, ctx) => {
+			await waitCxExamResources();
+			return answerQuestion(elements, ctx);
+		},
 
 		work: async (ctx) => {
 			const { elements, searchInfos } = ctx;
 
 			// 在非预览模式下会出现多个干扰项 type，这里提取正确的
 
-			const type = getQuestionType(readCXQuestionTypeCode(elements.type as HTMLInputElement[]));
+			/**
+			 * 新版整卷骨架：题根是 `.singleQuesId` 包裹的 `.TiMu`，结构与章节测验同构，
+			 * 走章节测验已验证的写入协议；旧版 `.questionLi` 保持原有分支与选择器不变。
+			 *
+			 * 必须按题根自身判定而不是闭包变量：本回调会被测试用 AST 单独提取执行，
+			 * 引用闭包变量会在提取后变成 ReferenceError。
+			 */
+			const isModern = !!ctx.root?.classList?.contains('TiMu') && !ctx.root.classList.contains('questionLi');
+
+			/**
+			 * 题型码：隐藏框读不出时回退题根 `.TiMu[data]`（仅新版生效，旧版行为不变）。
+			 */
+			const typeCode = readCXQuestionTypeCode(elements.type as HTMLInputElement[]);
+			const rootCode = ctx.root?.getAttribute('data')?.trim() ?? '';
+			const code = isModern && typeCode < 0 && /^\d+$/.test(rootCode) ? Number(rootCode) : typeCode;
+			const type = getQuestionType(code);
+
+			if (isModern) {
+				if (type === 'single' || type === 'multiple' || type === 'judgement') {
+					return await cxExamChoiceHandle(searchInfos, ctx.root, ctx, type);
+				}
+				if (type === 'completion') {
+					return await cxExamBlankHandle(searchInfos, ctx.root, ctx);
+				}
+				if ((type === 'listening' || type === 'reader') && elements.listeningItems?.length) {
+					return groupHandle(
+						searchInfos,
+						elements.listeningItems as HTMLElement[],
+						ctx.answerSeparators,
+						type === 'reader' ? 'reader' : 'listening'
+					);
+				}
+				if (type === 'line') {
+					return await lineHandle(searchInfos, ctx);
+				}
+				if (type === 'evaluation') {
+					if (!isEvaluationQuestionRoot(ctx.root)) {
+						const msg = '测评题选项形态与已采集结构不符，本题未作答。';
+						$console.warn(msg);
+						$message.warn({ content: msg, duration: 0 });
+						return { finish: false, error: msg };
+					}
+					return await evaluationHandle(searchInfos, ctx.root, ctx);
+				}
+				/** 共用选项题与排序题：整卷提交必答，但本版未采集到真实 DOM，只告警不点击 */
+				if (type === 'common_options') {
+					const msg = '共用选项题形态未采集，本题未作答。';
+					$console.warn(msg);
+					$message.warn({ content: msg, duration: 0 });
+					return { finish: false, error: msg };
+				}
+				warnUnknownCXQuestionType(code);
+				return { finish: false };
+			}
 
 			if (type && (type === 'completion' || type === 'multiple' || type === 'judgement' || type === 'single')) {
 				const resolver = createDefaultQuestionResolver(ctx, (o) => extractTextWithImages(o).text)[type];
@@ -1464,7 +1565,6 @@ function workOrExam(
 			}
 
 			/** 题型码无法映射时显式提示，取代原先的静默 finish:false */
-			const code = readCXQuestionTypeCode(elements.type as HTMLInputElement[]);
 			warnUnknownCXQuestionType(code);
 			return { finish: false };
 		},
@@ -1583,7 +1683,9 @@ function mobilelearn(opts: CommonWorkOptions) {
 		root: '.question-item',
 		elements: {
 			title: '.question-name .html-content-box',
-			options: '.option-result'
+			options: '.option-result',
+			/** 题型码字段：页面提供时优先于题根 class 判定；缺失时自动回退 */
+			type: 'input[id^="answertype"], input[name^="type"]'
 		},
 		thread: opts.thread ?? 1,
 		answerSeparators: opts.answerSeparators.split(',').map((s) => s.trim()),
@@ -1605,6 +1707,18 @@ function mobilelearn(opts: CommonWorkOptions) {
 
 		work: {
 			type(ctx) {
+				/**
+				 * 题型判定：题型码优先，题根 class 仅作回退。
+				 *
+				 * 原实现只看 `root.classList`，听力题/阅读理解/连线题/测评题一律被错判成
+				 * 单选/多选/判断/填空。页面带 `#answertype<id>` 时以题型码为准；
+				 * 题型码读不出（如本测试的离线 fixture）才回退原有的 class 判定，行为不变。
+				 */
+				const code = readCXQuestionTypeCode((ctx.elements.type ?? []) as HTMLInputElement[]);
+				const byCode = getQuestionType(code);
+				if (byCode === 'single' || byCode === 'multiple' || byCode === 'judgement' || byCode === 'completion') {
+					return byCode;
+				}
 				const cl = ctx.root.classList;
 				return cl.contains('single-choice')
 					? 'single'
@@ -3550,6 +3664,241 @@ function getQuestionType(
 		: undefined;
 }
 
+/* ───────────────────────── 作业/考试整卷：页面骨架探测 ───────────────────────── */
+
+/**
+ * 整卷页面的骨架类型。
+ *
+ * - `legacy`：旧版整卷，题根 `.questionLi`，选项 `.answerBg .answer_p` / `.textDIV` / `.eidtDiv`，
+ *   连线题 `.line_answer_ct .selectBox`，阅读理解 `.reading_answer`。
+ * - `modern`：新版整卷「做作业」页（addStudentWorkNewWeb），题根 `div.singleQuesId > div.TiMu[data]`，
+ *   结构与章节测验同构，题组子题位于 `.readComprehensionQues .readCompreHensionItem`。
+ *
+ * 真机采集（2026-12-15，`.scratch/probe-workApi.html`）中旧版选择器命中数全部为 0，
+ * 因此必须按页面实际结构选骨架，两套并存、旧版行为不变。
+ */
+type CxExamLayout = 'legacy' | 'modern';
+
+/**
+ * 探测当前文档的整卷骨架。
+ *
+ * 新版优先：只要存在 `.singleQuesId` 包裹的 `.TiMu` 就按新版处理；
+ * 旧版 `.questionLi` 仅在没有新版题根时生效，避免新版页面误走旧选择器（一道题都取不到）。
+ */
+function detectCxExamLayout(doc: Document = document): CxExamLayout {
+	/** 新版标志：`.singleQuesId` 包裹的 `.TiMu`（真机采集结构） */
+	if ($qs(doc, '.singleQuesId .TiMu')) return 'modern';
+	/** 旧版标志：`.questionLi` 存在时不猜，避免新旧混合页误判 */
+	if ($qs(doc, '.questionLi')) return 'legacy';
+	/** 两者都没有但存在带题型码的 `.TiMu`：按新版处理（旧版选择器在此类页面命中数为 0） */
+	return $qs(doc, '.TiMu[data]') ? 'modern' : 'legacy';
+}
+
+/**
+ * 新版整卷的题目根：`.singleQuesId` 包裹的 `.TiMu`（题型码在 `.TiMu[data]` 与 `#answertype<id>` 上）。
+ *
+ * 用元素数组而非选择器：非预览模式（禁止整卷预览的逐题页）会在答题过程中切换题目，
+ * 元素数组由 worker 每次 doWork 重新读取，页面重渲染后仍能取到当前题目。
+ */
+function getCxExamRoots(doc: Document, layout: CxExamLayout): HTMLElement[] {
+	if (layout === 'legacy') return $qsa<HTMLElement>(doc, '.questionLi');
+	const scoped = $qsa<HTMLElement>(doc, '.singleQuesId > .TiMu');
+	return scoped.length ? scoped : $qsa<HTMLElement>(doc, '.TiMu[data]');
+}
+
+/**
+ * 新版整卷的客观题选项：单选/多选/判断题的 `ul.Zy_ulTop > li`。
+ *
+ * 点击载体取 `li`（页面 `addChoice` / `addMultipleChoice` 绑定在 `li[onclick]` 上，
+ * 只点 `a.after` 不会触发页面写入），字母锚点取 `span.num_option[data]` / `span.num_option_dx[data]`。
+ * 填空题不在此列（走 {@link getCxExamBlankFields}）。
+ */
+function getCxExamChoiceOptions(root: HTMLElement | undefined) {
+	const entries: { letter: string; li: HTMLElement; text: string }[] = [];
+	if (!root) return entries;
+	for (const li of $qsa<HTMLElement>(root, 'ul li')) {
+		const span = $qs<HTMLElement>(li, 'span.num_option[data], span.num_option_dx[data]');
+		if (!span) continue;
+		/** 跳过题组子题：子题由 groupHandle 处理，混进客观题会把整组选项当成一道题 */
+		if (li.closest('.readCompreHensionItem')) continue;
+		const data = span.getAttribute('data')?.trim() ?? '';
+		const text = span.textContent?.trim() ?? '';
+		/** 字母优先取 span 文本：判断题选项的 data 是 true/false 语义锚点 */
+		const letter = /^[A-Za-z]$/.test(text) ? text.toUpperCase() : data;
+		if (!letter) continue;
+		const textEl = $qs<HTMLElement>(li, 'a.after') ?? li;
+		entries.push({ letter, li, text: extractTextWithImages(textEl).text.trim() });
+	}
+	return entries;
+}
+
+/** 新版整卷选项是否已被选中（addChoice 写 check_answer，addMultipleChoice 写 check_answer_dx） */
+function isCxExamOptionSelected(li: HTMLElement | undefined) {
+	if (!li) return false;
+	return $qsa(li, '.num_option, .num_option_dx').some(
+		(el) => el.classList.contains('check_answer') || el.classList.contains('check_answer_dx')
+	);
+}
+
+/**
+ * 新版整卷的填空题可写目标。
+ *
+ * 真机形态（2026-12-15 采集）：整卷填空题是 UEditor 富文本（`UE.getEditor("answerEditor<id><n>")`）
+ * 或 textarea，答案由页面 `updateAllFillinBlanksData()` / `setClozeTextAnswer()` 在提交时收集。
+ * 只认 UEditor 富文本（id 含 ueditor 或正文带 view 类名），避免把音频等无关 iframe 当成可写目标。
+ */
+function getCxExamBlankFields(root: HTMLElement | undefined) {
+	const fields: { textarea?: HTMLTextAreaElement; editorBody?: HTMLElement }[] = [];
+	if (!root) return fields;
+	for (const textarea of $qsa<HTMLTextAreaElement>(root, 'textarea')) {
+		if (textarea.closest('.readCompreHensionItem')) continue;
+		fields.push({ textarea });
+	}
+	if (fields.length) return fields;
+	for (const frame of $qsa<HTMLIFrameElement>(root, 'iframe')) {
+		const body = frame.contentDocument?.body;
+		if (!body) continue;
+		if (!/ueditor/i.test(frame.id || '') && !body.classList.contains('view')) continue;
+		fields.push({ editorBody: body });
+	}
+	return fields;
+}
+
+/** 填空题可写目标是否已有内容 */
+function isCxExamBlankFilled(field: { textarea?: HTMLTextAreaElement; editorBody?: HTMLElement }) {
+	if (field.textarea) return field.textarea.value.trim().length > 0;
+	return !!field.editorBody && (field.editorBody.textContent || '').trim().length > 0;
+}
+
+/**
+ * 整卷强制随机兜底（本次迭代的既定取舍）。
+ *
+ * 整卷提交校验比章节测验严：`type 0/1` 要求 `#answer<id>` 非空，`type 11/20` 要求 JSON 数组每项
+ * `content` 非空（见整卷页 `saveWork` 前的校验），留空会直接卡住提交。
+ * 因此整卷答不上时强制随机，不受「随机选择」开关约束；正确率无法保证。
+ *
+ * 只补「尚未写入」的题/子题：已有选中项的绝不覆盖，重复运行也不会顶替已写入的答案。
+ */
+
+/** 新版整卷客观题作答：解析器选中的选项 → 点击 li 触发页面写入，回读校验后计入完成 */
+async function cxExamChoiceHandle(
+	searchInfos: SearchInformation[],
+	root: HTMLElement | undefined,
+	ctx: WorkContext<any>,
+	type: 'single' | 'multiple' | 'judgement'
+) {
+	const entries = getCxExamChoiceOptions(root);
+	if (entries.length === 0) {
+		const msg = '客观题选项形态与已采集结构不符，本题未作答。';
+		$console.warn(msg);
+		$message.warn({ content: msg, duration: 0 });
+		return { finish: false, error: msg };
+	}
+
+	const optionEls = entries.map((entry) => entry.li);
+	const byText = new Map(entries.map((entry) => [entry.text, entry]));
+
+	/** 解析器可能回传真实选项元素，也可能回传由纯字母答案构造的临时文本节点 */
+	const toEntry = (target: HTMLElement) => {
+		const direct = entries.find((entry) => entry.li === target || entry.li.contains(target));
+		if (direct) return direct;
+		const text = extractTextWithImages(target).text.trim();
+		if (byText.has(text)) return byText.get(text);
+		/** 纯字母答案：按字母定位 */
+		const letter = text.toUpperCase();
+		return /^[A-Z]$/.test(letter) ? entries.find((entry) => entry.letter === letter) : undefined;
+	};
+
+	const picked: HTMLElement[] = [];
+	const resolver = createDefaultQuestionResolver(ctx, (option) => extractTextWithImages(option).text)[type];
+	const resolved = await resolver(searchInfos, optionEls, (_type, _answer, option) => {
+		const entry = option ? toEntry(option) : undefined;
+		if (entry && !picked.includes(entry.li)) picked.push(entry.li);
+	});
+
+	const click = async (li: HTMLElement) => {
+		await ctx.waitUntilActive?.();
+		/** addChoice / addMultipleChoice 是切换语义：已选中的目标不重复点击 */
+		if (isCxExamOptionSelected(li)) return;
+		li.click();
+		await $.sleep(200);
+	};
+
+	/** 本题是否已有选中项：已有答案（用户手选或上一轮写入）时随机兜底不得顶替 */
+	const hasAnySelected = () => optionEls.some((li) => isCxExamOptionSelected(li));
+
+	if (resolved.finish && picked.length) {
+		for (const li of picked) await click(li);
+		if (picked.every((li) => isCxExamOptionSelected(li))) return { finish: true };
+		$console.warn('客观题答案写入后回读不一致，继续尝试随机兜底。');
+	}
+
+	/** 已有选中项：视为已作答，不覆盖（重复运行幂等） */
+	if (hasAnySelected()) {
+		return { finish: true };
+	}
+
+	/**
+	 * 强制随机兜底：整卷提交校验要求 `#answer<id>` 非空，留空会直接卡住提交，
+	 * 因此不受「随机选择」开关约束。正确率无法保证。
+	 */
+	$console.log('整卷客观题未搜到可解析答案，正在随机作答');
+	const randomLi = optionEls[Math.floor(Math.random() * optionEls.length)];
+	await click(randomLi);
+	if (isCxExamOptionSelected(randomLi)) return { finish: true };
+
+	return { finish: false, error: '未获得可填入的答案。' };
+}
+
+/** 新版整卷填空题作答：textarea 与 UEditor 富文本都写，写后回读校验 */
+async function cxExamBlankHandle(
+	searchInfos: SearchInformation[],
+	root: HTMLElement | undefined,
+	ctx: WorkContext<any>
+) {
+	const fields = getCxExamBlankFields(root);
+	if (fields.length === 0) {
+		const msg = '填空题输入框形态与已采集结构不符，本题未作答。';
+		$console.warn(msg);
+		$message.warn({ content: msg, duration: 0 });
+		return { finish: false, error: msg };
+	}
+
+	const write = async (index: number, text: string) => {
+		const field = fields[index];
+		if (!field) return false;
+		await ctx.waitUntilActive?.();
+		if (field.textarea) field.textarea.value = text;
+		if (field.editorBody) field.editorBody.innerHTML = text;
+		await $.sleep(200);
+		return isCxExamBlankFilled(field);
+	};
+
+	const resolver = createDefaultQuestionResolver(ctx).completion;
+	const resolved = await resolver(searchInfos, fields as unknown as HTMLElement[], () => {});
+	if (resolved.finish && resolved.answers) {
+		for (let index = 0; index < resolved.answers.length; index++)
+			await write(index, String(resolved.answers[index] ?? ''));
+		if (fields.every((field) => isCxExamBlankFilled(field))) return { finish: true };
+	}
+
+	/** 强制随机兜底：整卷填空留空同样会卡提交 */
+	const randomTexts = String(CommonProject.scripts.settings.cfg['randomWork-completeTexts-textarea'] ?? '')
+		.split('\n')
+		.map((text) => text.trim())
+		.filter(Boolean);
+	if (randomTexts.length === 0) {
+		$console.error('请设置随机填空的文案');
+		return { finish: false, error: '未获得可填入的填空答案。' };
+	}
+	$console.log('整卷填空题未搜到可解析答案，正在随机作答');
+	for (let index = 0; index < fields.length; index++) {
+		if (isCxExamBlankFilled(fields[index])) continue;
+		await write(index, randomTexts[Math.floor(Math.random() * randomTexts.length)]);
+	}
+	if (fields.every((field) => isCxExamBlankFilled(field))) return { finish: true };
+	return { finish: false, error: '未获得可填入的填空答案。' };
+}
 /** 已提示过的未识别题型码，避免同一份试卷反复弹窗 */
 const unknownCXQuestionTypeNotified = new Set<number>();
 

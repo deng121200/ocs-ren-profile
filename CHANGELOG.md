@@ -1,5 +1,25 @@
 # Changelog
 
+## OCS Ren 1.0.7 (2026-12-16)
+
+* 把章节测验已验证的课堂学习经验移植到作业/考试整卷：新版整卷页（`div.singleQuesId > div.TiMu[data]`）此前用旧版选择器（`.questionLi` / `.answerBg` / `.line_answer` / `.reading_answer`），在真机页面上命中数全部为 0，一道题都取不到。
+* 整卷按页面实际结构选骨架，新旧两套并存、旧版行为不变；新版走章节测验同构的写入协议：
+  * 客观题点击 `li` 触发页面 `addChoice` / `addMultipleChoice`，写后回读 `check_answer` / `check_answer_dx`；
+  * 填空题写 textarea 与 UEditor 富文本；
+  * 听力题 19 / 阅读理解 15 复用题组管线 `groupHandle`；
+  * 连线题 11 复用 `lineHandle`（含四态写入回读）；
+  * 测评题 21 复用 `evaluationHandle`。
+* 整卷答不上时**强制随机兜底**，不受「随机选择」开关约束：整卷提交校验要求 `type 0/1` 的 `#answer<id>` 非空、`type 11/20` 的 JSON 数组每项 `content` 非空，留空会直接卡住提交。随机只补未作答的题/子题/行，已有答案不覆盖，重复运行幂等。**正确率无法保证。**
+* 移植题目资源等待（图片/视频/音频加载完成后再搜题），复用「资源等待超时」设置；超时只告警并继续答题。
+* 随堂练习题型判定改为**题型码优先、题根 class 回退**：原先只看 `root.classList`，听力/阅读/连线/测评题一律被错判成单选/多选/判断/填空。
+* 隐藏题型框读不出时回退题根 `.TiMu[data]`（仅新版生效）。
+* 共用选项题（20）与排序题（13）本版未采集到真实 DOM，只告警不点击，不误填。
+* 新增 `tests/cx-work-exam.test.ts`（18 个场景）与 `tests/cx-mobilelearn.test.ts`（10 个场景），均含反向验证，并接入 `npm test`。
+
+**真机采集**：新版整卷骨架与题组结构已在真实「做作业」页只读采集确认；页面写入脚本（`addChoice` / `addMultipleChoice` / `addcheck` / `setConnLineAnswer` / `setReadComprehensionAnswer`）按采集源码等价实现于测试。
+
+**仍未验证**：整卷客观题选项、连线题、测评题、阅读理解的 DOM 未采集（按章节测验同构推断，形态不符时只告警不点击）；随堂练习页零样本，本版只改题型判定；考试整卷预览页与逐题页的骨架未采集；整卷强制随机的正确率无法保证。
+
 ## OCS Ren 1.0.6 (2026-12-16)
 
 * 修复超星【连线题】（题型码 `answertype=11`）章节测验被自动跳过的问题：下拉框显示正确、实际提交答案没变，完成率不足导致任务点停在「待完成」。
