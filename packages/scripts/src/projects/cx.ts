@@ -2548,6 +2548,28 @@ const JobRunner = {
 		// 必须先等待该文档字体解密完成，再广播状态/获取题目元素，否则第一题会以密文搜题导致乱码
 		await ensureCxFontDecrypted(frameWindow!.document);
 
+		/**
+		 * 等待章节测试题目区域内的资源加载完毕（图片/视频/音频），加载失败的资源重试一次；
+		 * 图片连线题与图片题的搜题依赖图片内容，资源未就绪就开始搜题会拿不到内容。
+		 * 超时（全局设置-高级设置-资源等待超时，默认 60 秒）则直接退出自动答题。
+		 */
+		const resourceWaitTimeout = (Number(CommonProject.scripts.settings.cfg.resourceWaitTimeout) || 60) * 1000;
+		const resourceCount = countQuestionResources(frameWindow!.document);
+		if (resourceCount > 2) {
+			$msgwc.info({
+				content: `检测到 ${resourceCount} 个文件资源，正在等待加载（最长 ${resourceWaitTimeout / 1000} 秒）...`,
+				duration: 5
+			});
+		}
+		try {
+			await waitForQuestionResources(frameWindow!.document, resourceWaitTimeout);
+		} catch (err) {
+			const msg = String(err instanceof Error ? err.message : err) + '，已退出自动答题，请检查网络后重试。';
+			$console.error(msg);
+			$message.error({ content: msg, duration: 0 });
+			return;
+		}
+
 		// 章节测试未使用 commonWork，这里手动触发状态更新
 		CommonEvents.emitWorkerStateChange('start');
 
@@ -2665,12 +2687,19 @@ const JobRunner = {
 						}
 						if (String(ctx.type) !== 'line') return;
 						const boxes = ctx.elements.lineSelectBox;
+						/** 与作答同一套解析：题库带 `1-B` 前缀或 `[图片N]` 占位符时不再被提前过滤 */
+						const secondGroupImages = $qsa<HTMLImageElement>(ctx.root, '.secondUlList img').map((img) => img.src);
 						return matchBankSelections(
 							infos,
 							boxes?.length || 0,
-							(answer, index) =>
-								!!boxes[index] &&
-								$qsa(boxes[index], 'option[value]').some((option) => option.getAttribute('value') === answer),
+							(answer, index) => {
+								if (!boxes[index]) return false;
+								const letter = resolveCxLineAnswer(ctx.elements.title, secondGroupImages, answer);
+								return (
+									!!letter &&
+									$qsa(boxes[index], 'option[value]').some((option) => option.getAttribute('value') === letter)
+								);
+							},
 							true
 						);
 					},
@@ -2716,7 +2745,13 @@ const JobRunner = {
 
 			work: async (ctx) => {
 				const { elements, searchInfos } = ctx;
-				const type = getQuestionType(readCXQuestionTypeCode(elements.type as HTMLInputElement[]));
+				const typeCode = readCXQuestionTypeCode(elements.type as HTMLInputElement[]);
+				/**
+				 * 隐藏题型框读不出题型码时回退题根 `.TiMu` 自身的 data 属性（真机两者一致，均为 11 / 15）。
+				 * 仅作防御：隐藏框可读时不生效，不改变既有题型映射与告警文案。
+				 */
+				const rootCode = ctx.root?.getAttribute('data')?.trim() ?? '';
+				const type = getQuestionType(typeCode >= 0 ? typeCode : /^\d+$/.test(rootCode) ? Number(rootCode) : typeCode);
 
 				if (type && (type === 'completion' || type === 'multiple' || type === 'judgement' || type === 'single')) {
 					const resolver = createDefaultQuestionResolver(ctx, (o) => extractTextWithImages(o).text)[type];
@@ -2751,37 +2786,9 @@ const JobRunner = {
 
 					return await resolver(searchInfos, elements.options as HTMLElement[], handler);
 				}
-				// 连线题自定义处理
+				// 连线题自定义处理（11）：新版下拉连线题，答案解析与写入校验统一交给 lineHandle
 				else if (type && type === 'line') {
-					const select = (el: HTMLElement, opt_val: string) => {
-						const selected = el.querySelector(`option[selected]`);
-						const opt = el.querySelector(`option[value="${opt_val}"]`);
-						selected?.removeAttribute('selected');
-						if (opt) {
-							opt.setAttribute('selected', '');
-						}
-					};
-
-					for (const answers of searchInfos.map((info) => info.results.map((res) => res.answer))) {
-						for (const ans of answers) {
-							const splited_ans = splitAnswer(ans);
-							if (splited_ans.length !== 0 && elements.lineSelectBox.length === splited_ans.length) {
-								//  选择答案
-								for (let index = 0; index < elements.lineSelectBox.length; index++) {
-									const box = elements.lineSelectBox[index];
-									if (splited_ans[index]) {
-										select(box, splited_ans[index]);
-										const text = box.parentElement?.querySelector('.chosen-single span');
-										if (text) text.textContent = splited_ans[index];
-										await $.sleep(200);
-									}
-								}
-								return { finish: true };
-							}
-						}
-					}
-
-					return { finish: false };
+					return await lineHandle(searchInfos, ctx);
 				}
 				// 共用选项题目
 				else if (type && type === 'common_options') {
@@ -2830,6 +2837,17 @@ const JobRunner = {
 						ctx.answerSeparators,
 						type === 'reader' ? 'reader' : 'listening'
 					);
+				}
+
+				/**
+				 * 题根 data 标明是连线题、但下拉框形态与已采集结构不符：
+				 * 给出明确告警，不静默当作未识别题型。
+				 */
+				if (/^\d+$/.test(rootCode) && getQuestionType(Number(rootCode)) === 'line') {
+					const msg = '连线题下拉框形态与已采集结构不符，本题未作答。';
+					$console.warn(msg);
+					$message.warn({ content: msg, duration: 0 });
+					return { finish: false, error: msg };
 				}
 
 				/** 题型码无法映射时显式提示，取代原先的静默 finish:false */
@@ -3030,6 +3048,448 @@ function getCXSharedOption(box: HTMLElement, answer: string): HTMLElement | unde
 	const letter = answer.trim();
 	const index = letter.length === 1 ? getOrderByChar(letter) : -1;
 	return index < 0 ? undefined : box.querySelectorAll<HTMLElement>('label .num_option')[index];
+}
+
+/* ───────────────────────── 连线题（题型码 11，章节测验新版下拉连线题） ───────────────────────── */
+
+/**
+ * 连线题作用域：真机结构为 .TiMu > div#connLine_<id>.matching > ul.firstUlList / ul.secondUlList / ul.thirdUlList。
+ * 一道题只有一个连线容器；取第一个容器可避免同一题内出现多个连线块时把答案写串。
+ */
+function getCxLineScope(root: HTMLElement | undefined): HTMLElement | undefined {
+	if (!root) return undefined;
+	return $qs<HTMLElement>(root, 'div[id^="connLine_"]') ?? root;
+}
+
+/** 连线题下拉框：.thirdUlList > li.lineOption[index] > select.dept_select */
+function getCxLineSelects(scope: HTMLElement | undefined): HTMLSelectElement[] {
+	if (!scope) return [];
+	return $qsa<HTMLSelectElement>(scope, '.thirdUlList select.dept_select').filter(
+		(select) => select.options.length > 0 && Array.from(select.options).some((option) => !!option.value)
+	);
+}
+
+/**
+ * 连线题图片答案解析：将单个连线答案项转换为第二组选项字母（A、B、...）。
+ *
+ * 图片连线题中 AI/题库答案为 `1-[图片2]` 形式，[图片N] 是搜题 env 的图片编号，
+ * 其顺序与 titleTransform 按 titles 元素顺序收集的图片一致。
+ * 该编号对应的图片若在第二组（右侧列表）中，其位置即字母序号。
+ * 纯字母答案（`B`、`1-B`）去除行号前缀后直接返回字母。
+ *
+ * @param titleElements     该题的 titles 元素数组（与 titleTransform 输入一致）
+ * @param secondGroupImages 第二组图片按文档顺序的 URL 列表（对应字母 A、B、...）
+ * @param raw               splitAnswer 拆分后的单项答案
+ * @returns 选项字母；无法解析时返回 undefined
+ */
+export function resolveCxLineAnswer(
+	titleElements: (HTMLElement | null | undefined)[] | undefined,
+	secondGroupImages: string[],
+	raw: string
+): string | undefined {
+	// 去除行号前缀（`1-`、`1、`、`1.`、`1 -`）
+	const body = String(raw ?? '')
+		.replace(/^\s*\d+\s*[-—–、.:：]?\s*/, '')
+		.trim();
+	if (!body) return undefined;
+
+	const imgMatch = body.match(/\[图片(\d+)\]/);
+	if (imgMatch) {
+		// 与 titleTransform 收集顺序一致：按 titles 元素顺序遍历图片
+		const orderedImages = (titleElements ?? [])
+			.filter((t): t is HTMLElement => !!t)
+			.flatMap((t) => Array.from(t.querySelectorAll('img')).map((img) => img.src));
+		const url = orderedImages[parseInt(imgMatch[1], 10) - 1];
+		const letterIndex = url ? secondGroupImages.indexOf(url) : -1;
+		return letterIndex === -1 ? undefined : String.fromCharCode(65 + letterIndex);
+	}
+
+	// 答案直接给出图片 URL：同样按该图在第二组中的位置映射字母
+	const urlMatch = body.match(/https?:\/\/\S+\.(?:png|jpe?g|gif|bmp|webp|svg)(?:\?\S*)?/i);
+	if (urlMatch) {
+		const letterIndex = secondGroupImages.indexOf(urlMatch[0]);
+		return letterIndex === -1 ? undefined : String.fromCharCode(65 + letterIndex);
+	}
+
+	// 字母答案（`B`、`1-B` 去除前缀后）
+	return /^[A-Za-z]$/.test(body) ? body.toUpperCase() : undefined;
+}
+
+/**
+ * 连线题答案候选组：把一条搜题结果拆成与下拉框数量一致的行序列。
+ *
+ * 依次尝试：AI 原生答案数组 → 配置分隔符拆分 → 默认分隔符拆分 → JSON 数组 →
+ * 空白/逗号分隔 → 合并字母串按行数等分 → 多结果逐条对应。
+ * 数量与下拉框数不一致的候选直接丢弃，避免把不匹配的答案写进页面。
+ */
+function collectCxLineAnswerGroups(info: SearchInformation, count: number, separators?: string[]): string[][] {
+	const candidates: string[][] = [];
+
+	/** AI 原生答案保持数组边界 */
+	for (const result of info.results) {
+		const data = result.extra_data as { ai_native?: boolean; answers?: unknown } | undefined;
+		if (data?.ai_native && Array.isArray(data.answers) && data.answers.every((a) => typeof a === 'string')) {
+			candidates.push(data.answers as string[]);
+		}
+	}
+
+	for (const result of info.results) {
+		const answer = String(result.answer ?? '').trim();
+		if (!answer) continue;
+
+		if (separators?.length) candidates.push(splitAnswer(answer, separators));
+		candidates.push(splitAnswer(answer));
+
+		/** JSON 数组答案（如 `["B","A"]`） */
+		try {
+			const parsed = JSON.parse(answer);
+			if (Array.isArray(parsed) && parsed.every((item) => typeof item === 'string')) candidates.push(parsed);
+		} catch {
+			// 非 JSON 答案按分隔符拆分即可
+		}
+
+		/** 空白/逗号分隔（如 `1-B 2-A 3-D`）：逐项解析失败会被过滤 */
+		const spaced = answer.split(/[\s,，、;；]+/).filter(Boolean);
+		if (spaced.length > 1) candidates.push(spaced);
+
+		/** 合并字母串（如 7 行答案返回 `BADCFGE`）：长度恰好等于行数才等分 */
+		const letters = answer.replace(/\s+/g, '').toUpperCase();
+		if (count > 1 && letters.length === count && /^[A-Z]+$/.test(letters)) {
+			candidates.push([...letters]);
+		}
+	}
+
+	if (info.results.length > 1) candidates.push(info.results.map((result) => String(result.answer ?? '')));
+
+	const seen = new Set<string>();
+	return candidates.filter((answers) => {
+		if (answers.length !== count) return false;
+		if (answers.some((answer) => !String(answer ?? '').trim())) return false;
+		const key = answers.join('\u0000');
+		if (seen.has(key)) return false;
+		seen.add(key);
+		return true;
+	});
+}
+
+/**
+ * 写入一行连线答案。
+ *
+ * 页面收集器 getOneConnLineAnswer 按 `$(select).attr('value')` 取提交值：
+ * 加载了 jquery-migrate 时读的是 select 的当前值（由选中态决定），未加载时读的是 value 属性。
+ * 只改 option 的 selected 属性，在选中态已变脏（用户点过下拉框、页面 chosen 写过 option.selected）时
+ * 不会再改变提交值，表现为「下拉框显示正确、实际提交答案没变」。
+ * 因此必须同时覆盖：option 选中态、option 的 selected 属性、select 值属性、chosen 文本，并派发 change 事件。
+ *
+ * 不派发 chosen:updated：chosen 的 results_build 会把显示文本重置为占位符，反而覆盖我们写入的字母。
+ */
+function writeCxLineSelection(box: HTMLSelectElement, letter: string): boolean {
+	const option = Array.from(box.options).find((item) => item.value === letter);
+	if (!option) return false;
+
+	Array.from(box.options).forEach((item) => {
+		const selected = item === option;
+		item.selected = selected;
+		if (selected) item.setAttribute('selected', '');
+		else item.removeAttribute('selected');
+	});
+	box.selectedIndex = option.index;
+	box.value = letter;
+	/** 未加载 jquery-migrate 时页面读的是属性，显式同步一份 */
+	box.setAttribute('value', letter);
+
+	const label = box.parentElement?.querySelector<HTMLElement>('.chosen-single span');
+	if (label) label.textContent = letter;
+
+	/** 事件必须取自元素所在文档（章节测验位于 iframe 内，与脚本沙盒不同 realm） */
+	const EventCtor = box.ownerDocument?.defaultView?.Event;
+	if (EventCtor) box.dispatchEvent(new EventCtor('change', { bubbles: true }));
+	return true;
+}
+
+/**
+ * 回读一行连线答案：select 当前值、select 值属性、option 选中态、chosen 文本都必须等于目标字母。
+ *
+ * 值属性也必须校验：未加载 jquery-migrate 时页面 `$(select).attr('value')` 读的就是这个属性，
+ * 只改 option 属性与文本的旧实现在两种 jQuery 形态下都会「显示对、提交没变」。
+ */
+function verifyCxLineSelection(box: HTMLSelectElement, letter: string): boolean {
+	if (box.value !== letter) return false;
+	if ((box.getAttribute('value') ?? '') !== letter) return false;
+	const selected = Array.from(box.options).filter((item) => item.selected);
+	if (selected.length !== 1 || selected[0].value !== letter) return false;
+	const label = box.parentElement?.querySelector<HTMLElement>('.chosen-single span');
+	if (label && label.textContent?.trim() !== letter) return false;
+	return true;
+}
+
+/**
+ * 一行下拉框当前是否处于可提交状态：select 当前值、option 选中态、chosen 文本三者一致。
+ *
+ * 这里不校验 select 的值属性：真机未作答行的 <select> 本来就没有 value 属性，
+ * 页面在加载 jquery-migrate 时读的是当前值；值属性只在脚本自己写入后由
+ * {@link verifyCxLineSelection} 严格校验。
+ */
+function isCxLineRowConsistent(box: HTMLSelectElement): boolean {
+	const value = box.value;
+	if (!value) return false;
+	const selected = Array.from(box.options).filter((item) => item.selected);
+	if (selected.length !== 1 || selected[0].value !== value) return false;
+	const label = box.parentElement?.querySelector<HTMLElement>('.chosen-single span');
+	if (label && label.textContent?.trim() !== value) return false;
+	return true;
+}
+
+/**
+ * 一行下拉框是否仍处于页面默认选中态（选中首个选项）。
+ *
+ * 真机未作答的行表现为选中首项（服务端渲染默认值），已保存/手动选择过的行选中项与首项不同。
+ * 随机兜底只补默认态的行，避免顶替已有答案。
+ * 选中首项但由用户显式选过的情况无法与默认态区分，会被随机兜底覆盖，属已知边界。
+ */
+function isCxLineDefaultSelection(box: HTMLSelectElement): boolean {
+	const first = box.options[0]?.value ?? '';
+	if (!first || box.value !== first) return false;
+	const selected = Array.from(box.options).filter((item) => item.selected);
+	if (selected.length !== 1 || selected[0].value !== first) return false;
+	const label = box.parentElement?.querySelector<HTMLElement>('.chosen-single span');
+	if (label && label.textContent?.trim() !== first) return false;
+	return true;
+}
+
+/**
+ * 本次页面会话内已由脚本确认写入的连线行。
+ * 随机兜底只补未被答案路径确认的行，避免重复运行（例如题库临时不可用）时顶替已写入的答案。
+ */
+const cxLineConfirmedSelects = new WeakSet<HTMLSelectElement>();
+
+/**
+ * 连线题处理器（章节测验新版下拉连线题）。
+ *
+ * 答案优先级：题库/AI 可解析答案 → 随机兜底。
+ * 完成判定要求每一行「select 当前值 / option 选中态 / chosen 文本」三者一致；
+ * 仍有行不一致时返回 finish:false 并告警，不误报完成。
+ *
+ * 注意：本函数只改下拉框，不写隐藏答案框——保存/提交时页面 setConnLineAnswer 会自行收集。
+ */
+async function lineHandle(searchInfos: SearchInformation[], ctx: WorkContext<any>) {
+	const scope = getCxLineScope(ctx.root);
+	const boxes = getCxLineSelects(scope);
+	if (!scope || boxes.length === 0) {
+		const msg = '连线题下拉框形态与已采集结构不符，本题未作答。';
+		$console.warn(msg);
+		$message.warn({ content: msg, duration: 0 });
+		return { finish: false, error: msg };
+	}
+
+	/** 第二组图片按文档顺序对应字母 A、B、C...（图片连线题答案为 `1-[图片N]`） */
+	const secondGroupImages = $qsa<HTMLImageElement>(scope, '.secondUlList img').map((img) => img.src);
+	/** 逐行记录「已确认写入」，随机兜底只补未确认且仍是默认态的行 */
+	const confirmed = boxes.map((box) => cxLineConfirmedSelects.has(box));
+
+	for (const info of searchInfos) {
+		for (const answers of collectCxLineAnswerGroups(info, boxes.length, ctx.answerSeparators)) {
+			/** 先全部解析为第二组字母（支持图片占位符），全部可解析且都在该行真实选项内才执行写入 */
+			const resolved = answers.map((answer) => resolveCxLineAnswer(ctx.elements?.title, secondGroupImages, answer));
+			if (!resolved.every((letter): letter is string => !!letter)) continue;
+			if (
+				resolved.some((letter, index) => !Array.from(boxes[index].options).some((option) => option.value === letter))
+			) {
+				continue;
+			}
+
+			let applied = true;
+			for (let index = 0; index < boxes.length; index++) {
+				const letter = resolved[index];
+				if (!writeCxLineSelection(boxes[index], letter)) {
+					applied = false;
+					continue;
+				}
+				await $.sleep(200);
+				if (verifyCxLineSelection(boxes[index], letter)) {
+					confirmed[index] = true;
+					cxLineConfirmedSelects.add(boxes[index]);
+				} else {
+					applied = false;
+				}
+			}
+			if (applied) return { finish: true };
+			$console.warn('连线题答案写入后回读不一致，继续尝试其他答案来源。');
+		}
+	}
+
+	/**
+	 * 随机兜底：与听力/阅读题组一致，不受「随机选择」开关约束。
+	 * 留空会让任务点无法完成、章节被判「无任务」而跳过；正确率无法保证。
+	 * 只补「仍未被答案路径确认、且仍处于页面默认选中态」的行：
+	 * 已有非默认选中项的行（用户手动选择或上次保存的答案）视为已有答案，不覆盖。
+	 */
+	const pending = boxes.filter((box, index) => !confirmed[index] && isCxLineDefaultSelection(box));
+	if (pending.length) {
+		$console.log('连线题未搜到可解析答案，正在随机作答');
+		for (const box of pending) {
+			const options = Array.from(box.options).filter((option) => !!option.value);
+			if (options.length === 0) continue;
+			const option = options[Math.floor(Math.random() * options.length)];
+			if (!writeCxLineSelection(box, option.value)) continue;
+			await $.sleep(200);
+			if (verifyCxLineSelection(box, option.value)) cxLineConfirmedSelects.add(box);
+		}
+	}
+
+	/** 写入必须真实生效才计入完成，避免误报 */
+	if (boxes.every((box) => isCxLineRowConsistent(box))) return { finish: true };
+
+	const msg = '连线题答案写入后回读不一致，本题未完成，请检查页面后重试。';
+	$console.warn(msg);
+	$message.warn({ content: msg, duration: 0 });
+	return { finish: false, error: msg };
+}
+
+/* ───────────────────────── 章节测验题目资源等待（移植自上游 ocsjs 5.0） ───────────────────────── */
+
+/**
+ * 需要等待的题目资源选择器：
+ * 仅统计 .TiMu 题目区域内、搜题实际依赖的超星资源——
+ * 题目图片（/star3/origin）、附件视频（/attachment）、音频（/audioplay）。
+ */
+const QUESTION_RESOURCE_SELECTOR = [
+	'img[src*="/star3/origin"]',
+	'video[src*="/attachment"]',
+	'audio[src*="/audioplay"]'
+]
+	.map((e) => `.TiMu ${e}`)
+	.join(', ');
+
+/**
+ * 列出题目资源（有 src 且已挂载；选择器本身已带 src 条件，此处为防御性过滤）。
+ * 仅统计当前文档直属资源：querySelectorAll 不会进入 iframe 的 contentDocument，
+ * iframe 内部（如 ueditor 编辑器内容）的嵌套资源不参与计算。
+ */
+function listQuestionResources(doc: Document): HTMLElement[] {
+	return Array.from(doc.querySelectorAll<HTMLElement>(QUESTION_RESOURCE_SELECTOR)).filter(
+		(el) => el.isConnected && !!el.getAttribute('src')
+	);
+}
+
+/** 统计题目资源数量 */
+export function countQuestionResources(doc: Document): number {
+	return listQuestionResources(doc).length;
+}
+
+/**
+ * 章节测试资源等待：
+ * - 等待题目区域内的图片/视频/音频资源加载完成后再开始答题（图片题/连线题依赖资源内容搜题）
+ * - 某个资源加载失败时重试一次（重赋值 src / 调用 load() 触发重新加载），重试后仍失败则跳过、不阻塞整体
+ * - 超过超时时间仍未完成时抛出错误，由调用方退出自动答题
+ * - media 元素为 preload="none" 且尚未开始加载时跳过（不会主动加载，等下去只会超时）
+ *
+ * 注意：元素来自 iframe 文档（不同 realm），必须用 tagName 判断类型，不能用 instanceof。
+ *
+ * @param doc     题目所在文档（章节测试位于 iframe 内）
+ * @param timeout 超时时间（毫秒），默认 60 秒
+ */
+export function waitForQuestionResources(doc: Document, timeout = 60 * 1000): Promise<void> {
+	const resources = listQuestionResources(doc);
+	if (resources.length === 0) {
+		return Promise.resolve();
+	}
+
+	type State = 'pending' | 'loaded' | 'error';
+
+	const stateOf = (el: HTMLElement): State => {
+		const tag = el.tagName;
+		if (tag === 'IMG') {
+			const img = el as HTMLImageElement;
+			return img.complete ? (img.naturalWidth > 0 ? 'loaded' : 'error') : 'pending';
+		}
+		if (tag === 'VIDEO' || tag === 'AUDIO') {
+			const media = el as HTMLMediaElement;
+			if (media.error) return 'error';
+			return media.readyState >= 2 ? 'loaded' : 'pending';
+		}
+		if (tag === 'IFRAME') {
+			// 跨域 iframe 读取不到内容状态（contentDocument 为 null），视为已加载，不做无谓等待
+			const frame = el as HTMLIFrameElement;
+			return frame.contentDocument
+				? frame.contentDocument.readyState === 'complete'
+					? 'loaded'
+					: 'pending'
+				: 'loaded';
+		}
+		return 'loaded';
+	};
+
+	const reload = (el: HTMLElement) => {
+		try {
+			const src = el.getAttribute('src') || '';
+			if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') {
+				(el as HTMLMediaElement).load();
+			} else {
+				// 先清空再赋值，强制浏览器重新发起请求
+				el.setAttribute('src', '');
+				el.setAttribute('src', src);
+			}
+		} catch {
+			// 忽略重载异常
+		}
+	};
+
+	/** 加载失败重试一次；重试后仍失败则跳过（不阻塞整体） */
+	const retry = (el: HTMLElement, retried: boolean): Promise<void> => {
+		const src = el.getAttribute('src');
+		if (retried) {
+			console.warn(`资源重试加载后仍失败，跳过：${src}`);
+			return Promise.resolve();
+		}
+		console.warn(`资源加载失败，重试一次：${src}`);
+		reload(el);
+		return waitOne(el, true);
+	};
+
+	function waitOne(el: HTMLElement, retried: boolean): Promise<void> {
+		const state = stateOf(el);
+		// 加载/失败事件可能在监听前已触发，需优先判断当前状态
+		if (state === 'loaded') return Promise.resolve();
+		if (state === 'error') return retry(el, retried);
+		return new Promise<void>((resolve) => {
+			const isMedia = el.tagName === 'VIDEO' || el.tagName === 'AUDIO';
+			const okEvent = isMedia ? 'loadeddata' : 'load';
+			const cleanup = () => {
+				el.removeEventListener(okEvent, onOk);
+				el.removeEventListener('error', onError);
+			};
+			const onOk = () => {
+				cleanup();
+				resolve();
+			};
+			const onError = () => {
+				cleanup();
+				retry(el, retried).then(resolve);
+			};
+			el.addEventListener(okEvent, onOk);
+			el.addEventListener('error', onError);
+		});
+	}
+
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	return Promise.race([
+		Promise.all(
+			resources
+				// preload="none" 且未开始加载的媒体不会主动加载，跳过避免假超时
+				.filter((el) => {
+					const isMedia = el.tagName === 'VIDEO' || el.tagName === 'AUDIO';
+					return !(isMedia && (el as HTMLMediaElement).preload === 'none' && (el as HTMLMediaElement).readyState === 0);
+				})
+				.map((el) => waitOne(el, false))
+		).then(() => undefined),
+		new Promise<never>((resolve, reject) => {
+			// 资源先完成时必须清理定时器，避免挂着 pending 的定时器
+			timer = setTimeout(() => reject(new Error(`题目资源加载超时（${timeout / 1000}秒）`)), timeout);
+		})
+	]).finally(() => {
+		if (timer !== undefined) clearTimeout(timer);
+	});
 }
 
 /**
