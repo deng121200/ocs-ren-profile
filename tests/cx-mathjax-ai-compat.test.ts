@@ -23,7 +23,14 @@ const dependencies = {
 	removeRedundantWords,
 	StringUtils,
 	readCXQuestionTypeCode,
-	ensureCxFontDecrypted: async () => {}
+	ensureCxFontDecrypted: async () => {},
+	/** 测评题（题型码 21）与未识别题型提示的顶层依赖：本测试只跑整卷搜题区域，需登记避免 ReferenceError */
+	getEvaluationSelectLimit: () => 1,
+	isEvaluationQuestionRoot: () => false,
+	evaluationHandle: async () => ({ finish: false }),
+	warnUnknownCXQuestionType: () => {},
+	$console: { log: () => {}, warn: () => {}, error: () => {} },
+	$message: { warn: () => {} }
 };
 const factory = new Function(
 	...Object.keys(dependencies),

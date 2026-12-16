@@ -1264,7 +1264,10 @@ function workOrExam(
 						.toString()
 						.trim(),
 			redundanceWordsText.split('\n')
-		);
+		)
+			/** 测评题的作答限制不属于题干，残留会污染题库与 AI 匹配 */
+			.replace(/最多选\s*\d+\s*项/g, '')
+			.trim();
 		return { text, images };
 	};
 	/** 仅供 simplifyWorkResult 等只需文本的调用方使用 */
@@ -1272,7 +1275,8 @@ function workOrExam(
 		workOrExamQuestionTitleTransform(titles).text;
 	const workOrExamOptions = (elements: any, ctx: WorkContext<any>, forAI: boolean) => {
 		const type = getQuestionType(readCXQuestionTypeCode(elements.type as HTMLInputElement[])) || 'unknown';
-		ctx.type = type as any;
+		/** 测评题是自评问卷，题库/AI 沿用客观题契约：限选 1 项按单选，否则按多选 */
+		ctx.type = (type === 'evaluation' ? (getEvaluationSelectLimit(ctx.root) > 1 ? 'multiple' : 'single') : type) as any;
 		if (type === 'completion') return '';
 		const items = (ctx.elements.options ?? [])
 			.filter((option): option is HTMLElement => !!option)
@@ -1330,7 +1334,15 @@ function workOrExam(
 		if (!hasAI || !hasBank) return normalAnswerer(elements, ctx);
 		const prepare = () => ensureCxFontDecrypted();
 		const preparation = ctx.prepareForRetry && !ctx.forceSearch ? ctx.prepareForRetry(prepare) : prepare();
-		ctx.type = (getQuestionType(readCXQuestionTypeCode(elements.type as HTMLInputElement[])) || 'unknown') as any;
+		const mixedType = getQuestionType(readCXQuestionTypeCode(elements.type as HTMLInputElement[]));
+		/** 测评题是自评问卷，题库/AI 沿用客观题契约：限选 1 项按单选，否则按多选 */
+		ctx.type = (
+			mixedType === 'evaluation'
+				? getEvaluationSelectLimit(ctx.root) > 1
+					? 'multiple'
+					: 'single'
+				: mixedType || 'unknown'
+		) as any;
 		const contexts = answererWrappers.map(() => ({ ...ctx, prepareForRetry: undefined }));
 		const pending = answererWrappers.map((wrapper, index) =>
 			createAnswerer([wrapper], !!(wrapper.ai || wrapper.aiEnsemble), () => preparation)(elements, contexts[index])
@@ -1439,7 +1451,20 @@ function workOrExam(
 			else if (type && type === 'reader') {
 				return readerAndFillHandle(searchInfos, elements.reading);
 			}
+			// 测评题（21）：仅在具备已采集形态时作答，整卷 DOM 未采集，形态不符只告警不点击
+			else if (type === 'evaluation') {
+				if (!isEvaluationQuestionRoot(ctx.root)) {
+					const msg = '测评题选项形态与已采集结构不符，本题未作答。';
+					$console.warn(msg);
+					$message.warn({ content: msg, duration: 0 });
+					return { finish: false, error: msg };
+				}
+				return await evaluationHandle(searchInfos, ctx.root, ctx);
+			}
 
+			/** 题型码无法映射时显式提示，取代原先的静默 finish:false */
+			const code = readCXQuestionTypeCode(elements.type as HTMLInputElement[]);
+			warnUnknownCXQuestionType(code);
 			return { finish: false };
 		},
 
@@ -1747,7 +1772,8 @@ async function ensureCxFontDecrypted(doc: Document = document): Promise<void> {
 	}
 
 	// 增量应用映射表并移除加密标记（移除后 getSecretFont 不再选中，天然幂等）
-	decryptElements(fonts, cxFontMap);
+	/** 超星加密字体是 CJK 字形置换，纯 ASCII 文本只可能是明文，跳过以免误改英文题干 */
+	decryptElements(fonts, cxFontMap, { skipAsciiOnlyText: true });
 	fonts.forEach((el) => el.classList.remove('font-cxsecret'));
 }
 
@@ -2566,6 +2592,8 @@ const JobRunner = {
 				.replace(/\(..题, \d+?分\)/, '')
 				.replace(/\(..题, \d+\.\d+分\)/, '')
 				.replace(/[[(【（](..题|名词解释|完形填空|阅读理解)[\])】）]/, '')
+				/** 测评题的作答限制不属于题干，残留会污染题库与 AI 匹配 */
+				.replace(/最多选\s*\d+\s*项/g, '')
 				.trim();
 			/** 题组子题题干单独拼入：题组标题只有作答指令，不含各小题题目 */
 			const stems = root ? collectGroupSubQuestionStems(root, images) : '';
@@ -2644,7 +2672,10 @@ const JobRunner = {
 					},
 					optionsTransform: (elements, ctx) => {
 						const type = getQuestionType(readCXQuestionTypeCode(elements.type as HTMLInputElement[])) || 'unknown';
-						ctx.type = type as any;
+						/** 测评题是自评问卷，题库/AI 沿用客观题契约：限选 1 项按单选，否则按多选 */
+						ctx.type = (
+							type === 'evaluation' ? (getEvaluationSelectLimit(ctx.root) > 1 ? 'multiple' : 'single') : type
+						) as any;
 						if (type === 'completion') return '';
 						/** 题组子题选项按小题分组，避免题库与 AI 把所有小题选项混成一份 */
 						if (type === 'listening' || type === 'reader') {
@@ -2780,6 +2811,11 @@ const JobRunner = {
 							}
 						}
 					}
+					return { finish: false };
+				}
+				// 测评题（21）：li.Hover + jQuery attr('checked') 的切换语义，必须走专用写入
+				else if (type === 'evaluation') {
+					return await evaluationHandle(searchInfos, ctx.root, ctx);
 				}
 				// 题组（听力题 19 / 阅读理解 15）：子题选项只能通过页面 addChoice 写入，不能复用 saveSingleSelect
 				// 仅在确认为题组且存在题组结构时处理，其余情况保持原有「无法识别题型」行为
@@ -2792,6 +2828,9 @@ const JobRunner = {
 					);
 				}
 
+				/** 题型码无法映射时显式提示，取代原先的静默 finish:false */
+				const code = readCXQuestionTypeCode(elements.type as HTMLInputElement[]);
+				warnUnknownCXQuestionType(code);
 				return { finish: false };
 			},
 
@@ -3022,6 +3061,7 @@ function getQuestionType(
 	| 'reader'
 	| 'listening'
 	| 'common_options'
+	| 'evaluation'
 	| undefined {
 	return val === 0
 		? 'single'
@@ -3041,9 +3081,199 @@ function getQuestionType(
 		? 'listening'
 		: val === 20
 		? 'common_options'
+		: val === 21
+		? 'evaluation'
 		: undefined;
 }
 
+/** 已提示过的未识别题型码，避免同一份试卷反复弹窗 */
+const unknownCXQuestionTypeNotified = new Set<number>();
+
+/**
+ * 未识别题型的显式提示：原先静默返回 finish:false，完成率 0% 且用户无感知。
+ * 每种题型码只弹一次气泡，逐题仍写日志。
+ */
+function warnUnknownCXQuestionType(code: number) {
+	const msg = code < 0 ? '未找到题型字段，本题未作答。' : `未识别题型（answertype=${code}），本题未作答。`;
+	$console.warn(msg);
+	if (!unknownCXQuestionTypeNotified.has(code)) {
+		unknownCXQuestionTypeNotified.add(code);
+		$message.warn({ content: msg, duration: 0 });
+	}
+}
+
+/**
+ * 测评题（answertype=21）读取器。
+ *
+ * 真机形态（2026-12-16 采集，frame_content / jQuery 1.9.0）：
+ *   div.TiMu.newTiMu[data="21"]
+ *     > div.clearfix > ul.Zy_ulTop.w-top > li[prefunction=checkEvaluationSelectNum][onclick="addcheck(<id>)"][data=<id>]
+ *       > label.fl.before > input[name="answercheck<id>"][type=checkbox][value=A]
+ *       > a.fl.after  （选项文本，点击载体）
+ *     > input#answer<id>      （隐藏答案框，addcheck 延迟 200ms 写入）
+ *     > input#answertype<id>  （值 21）
+ *     > input#selectNum<id>   （最多可选项数，值 1）
+ *
+ * 页面选中态是 li.Hover + jQuery attr("checked")，不是 check_answer / aria-checked；
+ * 点击是切换语义，且 checkEvaluationSelectNum 会在已选满时拦截。
+ */
+/** 测评题选项字母 -> 选项 li（保持 DOM 顺序） */
+function getEvaluationOptionEntries(root: HTMLElement | undefined) {
+	const entries: { letter: string; li: HTMLElement; clickTarget: HTMLElement }[] = [];
+	if (!root) return entries;
+	for (const li of $qsa<HTMLElement>(root, 'li[data]')) {
+		const input = $qs<HTMLInputElement>(li, 'input[type="checkbox"][name^="answercheck"]');
+		const clickTarget = $qs<HTMLElement>(li, 'a.after');
+		const letter = input?.value?.trim() || '';
+		if (!input || !clickTarget || !/^[A-Z]$/.test(letter)) continue;
+		entries.push({ letter, li, clickTarget });
+	}
+	return entries;
+}
+
+/** 是否具备已采集的测评题形态（整卷路径据此拒绝形态不符的题目，避免误填） */
+function isEvaluationQuestionRoot(root: HTMLElement | undefined) {
+	return getEvaluationOptionEntries(root).length > 0;
+}
+
+/** 测评题最多可选项数（#selectNum<id>，缺失或非法时按单选处理） */
+function getEvaluationSelectLimit(root: HTMLElement | undefined) {
+	const limit = Number($qs<HTMLInputElement>(root || document, 'input[id^="selectNum"]')?.value);
+	return Number.isInteger(limit) && limit > 0 ? limit : 1;
+}
+
+/** 测评题隐藏答案框（#answer<id>，不含 answertype / answercheck） */
+function getEvaluationAnswerInput(root: HTMLElement | undefined) {
+	return $qs<HTMLInputElement>(
+		root || document,
+		'input[type="hidden"][id^="answer"]:not([id^="answertype"]):not([name^="answercheck"])'
+	);
+}
+
+/** 选中判定：li.Hover 或 checkbox 的 checked 属性（不用会过期的 getAttribute） */
+function isEvaluationOptionSelected(entry: { li: HTMLElement }) {
+	if (entry.li.classList.contains('Hover')) return true;
+	const input = $qs<HTMLInputElement>(entry.li, 'input[type="checkbox"][name^="answercheck"]');
+	return !!input && input.checked;
+}
+
+/**
+ * 测评题作答：题库 → AI → 随机兜底，与客观题同一套流程。
+ *
+ * 答案解析完全复用 {@link createDefaultQuestionResolver}（选项文本匹配 + 纯字母兜底 + AI 原生答案），
+ * 这里只负责把「解析出的选项」翻译成测评题页面的点击协议：
+ *   - 先取消需要取消的选项、再选中新选项，避免触发页面的「最多选 N 项」拦截；
+ *   - 已选中的目标不重复点击（切换语义会把已选项取消）；
+ *   - 写入后等待页面 addcheck 延迟完成，再回读隐藏答案框校验，不一致则不报完成。
+ */
+async function evaluationHandle(
+	searchInfos: SearchInformation[],
+	root: HTMLElement | undefined,
+	ctx?: WorkContext<any>
+) {
+	const entries = getEvaluationOptionEntries(root);
+	if (!entries.length) {
+		return { finish: false, error: '测评题选项结构无法识别，本题未作答。' };
+	}
+	const limit = Math.min(getEvaluationSelectLimit(root), entries.length);
+	const answerInput = getEvaluationAnswerInput(root);
+	const optionEls = entries.map((entry) => entry.clickTarget);
+	const optionTexts = new Map(optionEls.map((el) => [el, extractTextWithImages(el).text.trim()]));
+
+	/**
+	 * 解析计划：把解析器选中的选项映射为字母，按 DOM 顺序去重并截断到限选数。
+	 * 解析器可能回传真实选项元素，也可能回传由纯字母答案构造的临时文本节点，
+	 * 因此同时按元素身份与选项文本匹配，避免多选纯字母答案丢失。
+	 */
+	const plan = (targets: HTMLElement[]) => {
+		const wanted = new Set<HTMLElement>();
+		const wantedTexts = new Set<string>();
+		for (const target of targets) {
+			wanted.add(target);
+			if (target && !optionEls.includes(target)) wantedTexts.add(extractTextWithImages(target).text.trim());
+		}
+		const letters = entries
+			.filter(
+				(entry) =>
+					wanted.has(entry.clickTarget) ||
+					(!!optionTexts.get(entry.clickTarget) && wantedTexts.has(optionTexts.get(entry.clickTarget)!))
+			)
+			.map((entry) => entry.letter);
+		return [...new Set(letters)].slice(0, limit);
+	};
+
+	/** 真实选中态与隐藏答案框必须同时一致，否则视为写入未生效 */
+	const isSynced = (letters: string[]) => {
+		const selected = entries.filter(isEvaluationOptionSelected).map((entry) => entry.letter);
+		if (selected.length !== letters.length || !letters.every((letter) => selected.includes(letter))) return false;
+		return !answerInput || answerInput.value === selected.join('');
+	};
+
+	/**
+	 * 显式同步兜底：页面点击链路未生效时（jQuery attr('checked') 与属性不同步等），
+	 * 直接对齐 checkbox 属性、li.Hover 与隐藏答案框，再回读校验。
+	 */
+	const forceSync = (letters: string[]) => {
+		const targets = new Set(letters);
+		for (const entry of entries) {
+			const wanted = targets.has(entry.letter);
+			const input = $qs<HTMLInputElement>(entry.li, 'input[type="checkbox"][name^="answercheck"]');
+			if (input) {
+				input.checked = wanted;
+				if (wanted) input.setAttribute('checked', 'checked');
+				else input.removeAttribute('checked');
+			}
+			entry.li.classList.toggle('Hover', wanted);
+		}
+		if (answerInput) answerInput.value = letters.join('');
+	};
+
+	const apply = async (letters: string[]) => {
+		if (!letters.length) return false;
+		const targets = new Set(letters);
+		await ctx?.waitUntilActive?.();
+		/** 先取消多余项（切换语义），再选中新项 */
+		for (const entry of entries) {
+			if (!targets.has(entry.letter) && isEvaluationOptionSelected(entry)) {
+				entry.clickTarget.click();
+				await $.sleep(200);
+			}
+		}
+		for (const entry of entries) {
+			if (targets.has(entry.letter) && !isEvaluationOptionSelected(entry)) {
+				entry.clickTarget.click();
+				await $.sleep(200);
+			}
+		}
+		/** addcheck 延迟 200ms 才写入隐藏答案框，必须等待后回读校验 */
+		await $.sleep(300);
+		if (isSynced(letters)) return true;
+		$console.warn('测评题页面写入未生效，已执行显式同步兜底。');
+		forceSync(letters);
+		await $.sleep(100);
+		return isSynced(letters);
+	};
+
+	/** 客观题解析：限选 1 项按单选，否则按多选（与搜题阶段的 AI 契约一致） */
+	const type = limit > 1 ? 'multiple' : 'single';
+	const resolverCtx = { ...(ctx || {}), type } as WorkContext<any>;
+	const targets: HTMLElement[] = [];
+	const resolved = await createDefaultQuestionResolver(resolverCtx, (option) => extractTextWithImages(option).text)[
+		type
+	](searchInfos, optionEls, (_type, _answer, option) => {
+		if (option && !targets.includes(option)) targets.push(option);
+	});
+	if (resolved.finish && targets.length && (await apply(plan(targets)))) return { finish: true };
+
+	/** 随机兜底：与客观题一致，仅在开启「随机选择」时生效，且只选 1 项 */
+	if (CommonProject.scripts.settings.cfg['randomWork-choice']) {
+		$console.log('正在随机作答');
+		const picked = entries[Math.floor(Math.random() * entries.length)];
+		if (await apply([picked.letter])) return { finish: true };
+	}
+
+	return { finish: false, error: '未获得可填入的测评题答案。' };
+}
 /** 阅读理解和完形填空的共同处理器 */
 async function readerAndFillHandle(searchInfos: SearchInformation[], list: HTMLElement[]) {
 	for (const answers of searchInfos.map((info) => info.results.map((res) => res.answer))) {

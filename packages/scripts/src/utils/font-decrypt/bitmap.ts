@@ -294,8 +294,16 @@ export function decryptText(text: string, map: Record<string, string>): string {
 /**
  * 用映射表原地解密元素内所有文本节点。
  * 只改文本节点内容，不触碰 HTML 结构，避免 innerHTML 替换破坏事件绑定。
+ *
+ * @param opts.skipAsciiOnlyText 跳过不含任何非 ASCII 字符的文本节点（默认关闭）。
+ *   字形置换加密只可能作用于 CJK 字符，纯 ASCII 文本必然是明文；
+ *   开启后即使元素带有加密 class，英文题干等明文节点也不会被映射表误改。
  */
-export function decryptElements(roots: Element | Element[], map: Record<string, string>) {
+export function decryptElements(
+	roots: Element | Element[],
+	map: Record<string, string>,
+	opts?: { skipAsciiOnlyText?: boolean }
+) {
 	for (const root of Array.isArray(roots) ? roots : [roots]) {
 		const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
 		const nodes: Text[] = [];
@@ -303,7 +311,10 @@ export function decryptElements(roots: Element | Element[], map: Record<string, 
 			nodes.push(walker.currentNode as Text);
 		}
 		for (const node of nodes) {
-			node.nodeValue = decryptText(node.nodeValue ?? '', map);
+			const text = node.nodeValue ?? '';
+			// eslint-disable-next-line no-control-regex
+			if (opts?.skipAsciiOnlyText && !/[^\x00-\x7f]/.test(text)) continue;
+			node.nodeValue = decryptText(text, map);
 		}
 	}
 }
