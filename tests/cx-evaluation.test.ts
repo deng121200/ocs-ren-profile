@@ -216,7 +216,7 @@ function loadEvaluationSource(mutate?: (source: string) => string) {
 		ts.forEachChild(node, visit);
 	};
 	visit(ast);
-	assert.equal(workCallbacks.length, 3, '整卷/随堂练习/章节三个答题器必须保持可提取');
+	assert.equal(workCallbacks.length, 4, '整卷/随堂练习/问卷/章节四个答题器必须保持可提取');
 
 	const compiled = ts.transpileModule(
 		'const unknownCXQuestionTypeNotified = ' +
@@ -227,7 +227,7 @@ function loadEvaluationSource(mutate?: (source: string) => string) {
 			workCallbacks[0] +
 			';' +
 			'\nconst __chapterWork = ' +
-			workCallbacks[2] +
+			workCallbacks[3] +
 			';' +
 			'\nconst __chapterTitle = ' +
 			findDeclaration('chapterTestTaskQuestionTitleTransform') +

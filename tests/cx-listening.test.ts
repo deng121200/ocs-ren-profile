@@ -249,8 +249,8 @@ function loadChapterWorkCallback() {
 		ts.forEachChild(node, visit);
 	};
 	visit(ast);
-	assert.equal(workCallbacks.length, 3, '章节答题器必须是第三个 OCSWorker');
-	const chapterWork = workCallbacks[2];
+	assert.equal(workCallbacks.length, 4, '章节答题器必须是第四个 OCSWorker');
+	const chapterWork = workCallbacks[3];
 	assert.match(chapterWork, /groupHandle/, '章节答题器必须保留题组分支（听力题/阅读理解）');
 
 	const deps = [

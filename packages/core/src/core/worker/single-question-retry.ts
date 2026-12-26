@@ -83,7 +83,11 @@ export function enableSingleQuestionRetry<E extends RawElements>(
 				if (original.root.ownerDocument.location?.href !== pageUrl || adapter.type(original) !== questionType) {
 					throw new Error('页面地址或题型已变化，本次重做已停止。');
 				}
-				const fresh = domSearchAll(worker.opts.elements, original.root);
+				const fresh = Array.isArray(worker.opts.elements)
+					? worker.opts.elements[questionIndex]
+					: domSearchAll(worker.opts.elements, original.root);
+				if (!fresh || (Array.isArray(worker.opts.elements) && fresh.root !== original.root))
+					throw new Error('题目元素已变化，请重新开始答题后再重做。');
 				for (const key of ['title', 'options', 'type']) {
 					const before: HTMLElement[] = ((original.elements as any)[key] || []).filter(Boolean);
 					const after: HTMLElement[] = ((fresh as any)[key] || []).filter(Boolean);

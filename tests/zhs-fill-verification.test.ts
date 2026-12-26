@@ -316,6 +316,22 @@ async function main() {
 		}
 	});
 
+	await exercise('Tiptap editor writes text into an editable surface', {
+		type: 'completion',
+		answer: text,
+		markup: '<div class="answer-target"><div class="tiptap" contenteditable="true"></div></div>',
+		controls: createZhsAnswerFill('training', undefined, zhsTrainingText),
+		finished: true,
+		setup(root) {
+			const editor = root.querySelector('.tiptap')!;
+			editor.addEventListener('input', () => editor.setAttribute('contenteditable', 'false'));
+		},
+		inspect(root) {
+			assert.equal(root.querySelector('.tiptap')?.textContent, text);
+			assert.equal(root.querySelector('.tiptap b'), null);
+		}
+	});
+
 	await exercise('a training editor inheriting a locked state keeps its previous text', {
 		...textFixture,
 		markup:

@@ -1,7 +1,9 @@
 import { SimplifyWorkResult, splitAnswer, $, QuestionTypes } from '@ocsjs/core';
-import { $ui, h } from 'easy-us';
+import { $ui, h, $message } from 'easy-us';
 import { createQuestionTitleExtra } from '../utils';
-import { createAccordionCard } from '../utils/ui';
+import { createReadonlyFeaturesView } from '../utils/extra.features';
+import { parseSafeHttpUrl } from '../utils/url';
+import { createAccordionCard, createAnswererIcon } from '../utils/ui';
 import DOMPurify from 'dompurify';
 import { createAICallDetails } from './ai-call-details';
 import {
@@ -42,11 +44,15 @@ export class SearchInfosElement extends HTMLElement {
 	infos: SimplifyWorkResult['searchInfos'] = [];
 	/** 当前的题目 */
 	question: string = '';
+	/** 当前的选项 */
+	options: string[] = [];
 
 	type: QuestionTypes;
 
 	/** Wired by the owning task; only an explicit candidate button invokes it. */
 	reviewActions?: AIReviewActions;
+	/** 打开题库配置弹窗；未注入时不显示设置按钮 */
+	onOpenAnswererSettings?: (info: SimplifyWorkResult['searchInfos'][number]) => void;
 
 	connectedCallback() {
 		const question = transformImgLinkOfQuestion(this.question || '无');
@@ -63,7 +69,7 @@ export class SearchInfosElement extends HTMLElement {
 			h(
 				'div',
 				[
-					h('div', { className: 'title-content' }, [
+					h('div', { className: 'title-content', title: this.options?.join('\n') || '' }, [
 						...question
 							.split('\n')
 							.map((l) => l.trim())
@@ -73,6 +79,7 @@ export class SearchInfosElement extends HTMLElement {
 					// 题型标签放到操作行内"复制"按钮左侧，避免独占一行高度
 					createQuestionTitleExtra(
 						this.question,
+						this.options,
 						...(type_label ? [h('span', { className: 'search-result-question-type' }, type_label)] : [])
 					)
 				],
@@ -84,13 +91,21 @@ export class SearchInfosElement extends HTMLElement {
 
 		this.append(
 			...this.infos.map((info) => {
-				// 题库主页链接：点击跳转，不触发卡片展开/收起
-				const homeLink = info.homepage
-					? $ui.tooltip(
-							h('a', { href: info.homepage, innerText: info.name, target: '_blank', title: '点击前往题库官网' })
-					  )
-					: h('span', { innerText: info.name });
-				if (info.homepage) homeLink.onclick = (e) => e.stopPropagation();
+				const homepage = parseSafeHttpUrl(info.homepage)?.toString();
+				const homeLink = $ui.tooltip(
+					h(
+						homepage ? 'a' : 'span',
+						{
+							className: 'search-info-answerer',
+							...(homepage ? { href: homepage, target: '_blank', rel: 'noopener noreferrer' } : {}),
+							title: homepage ? '点击前往题库官网' : '题库官网地址无效或未配置'
+						},
+						[createAnswererIcon(info.icon, 'search-info-answerer-icon'), h('span', info.name)]
+					)
+				);
+				if (homepage) homeLink.onclick = (e) => e.stopPropagation();
+				const featureView = createReadonlyFeaturesView({ placement: 'search-result' });
+				featureView.update(info.extra?.features ?? []);
 
 				const isAI =
 					!!info.ai || !!info.ensemble || info.results.some((ans) => (ans[2] as { ai_native?: boolean })?.ai_native);
@@ -104,6 +119,7 @@ export class SearchInfosElement extends HTMLElement {
 						: /** 显示结果列表 */
 						  []
 				).concat([
+					...(featureView.body.childNodes.length ? [featureView.body] : []),
 					...info.results.map((ans) => {
 						const title = transformImgLinkOfQuestion(ans[0] || this.question || '无');
 						// 先按答案分隔符拆分原始答案，再逐段转换图片：
@@ -187,6 +203,46 @@ export class SearchInfosElement extends HTMLElement {
 						...(info.error || (info.ensemble && !info.results.length)
 							? []
 							: [h('span', { className: 'text-secondary' }, ` 共 ${info.results.length} 个结果`)])
+					],
+					headerTrailing: [
+						$ui.tooltip(
+							h(
+								'span',
+								{
+									title: '点击复制答案',
+									async onclick(ev) {
+										ev.preventDefault();
+										ev.stopPropagation();
+										try {
+											await navigator.clipboard.writeText(info.results.map((r) => r[1]).join('\n'));
+											$message.success('复制成功');
+										} catch {
+											$message.error('复制失败，请手动复制');
+										}
+									}
+								},
+								'📋'
+							)
+						),
+						...(this.onOpenAnswererSettings
+							? [
+									$ui.tooltip(
+										h(
+											'span',
+											{
+												className: 'search-info-settings',
+												title: '打开题库配置',
+												onclick: (event) => {
+													event.preventDefault();
+													event.stopPropagation();
+													this.onOpenAnswererSettings?.(info);
+												}
+											},
+											'⚙️'
+										)
+									)
+							  ]
+							: [])
 					],
 					alwaysVisibleBody: isAI
 						? [...results, ...(info.ensemble ? [createAIEnsembleSummary(info.ensemble, this.type)] : [])]

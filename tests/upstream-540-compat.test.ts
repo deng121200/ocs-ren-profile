@@ -111,6 +111,8 @@ async function chapterAssignment(input: {
 	noNavigation?: boolean;
 	alreadySubmitted?: boolean;
 	closeDuringWork?: boolean;
+	replaceDocument?: boolean;
+	newLayout?: boolean;
 }) {
 	const doc = document.implementation.createHTMLDocument('Offline chapter assignment');
 	doc.body.innerHTML = `
@@ -123,6 +125,11 @@ async function chapterAssignment(input: {
 		</div></div>
 		<div class="problem-fixedbar"><button class="el-button--primary">提交</button></div>
 	`;
+	if (input.newLayout) {
+		doc.querySelector('aside')!.className = 'answer-card';
+		doc.querySelector('button')!.className = 'rain-btn student-action-button';
+		doc.querySelector('.problem-body')!.className = 'problem-common__body';
+	}
 	const current = doc.querySelector('[data-order="2"]')!;
 	if (input.alreadySubmitted) current.innerHTML = '<span class="icon-status"></span>';
 	if (input.noNavigation) doc.querySelector('aside')!.remove();
@@ -130,7 +137,8 @@ async function chapterAssignment(input: {
 	let clicks = 0;
 	doc.querySelector('button')!.addEventListener('click', () => {
 		clicks++;
-		if (input.confirmation === 'graded') current.innerHTML = '<span class="icon-status"></span>';
+		if (input.newLayout) current.innerHTML = '<div class="status-container"><i></i></div>';
+		else if (input.confirmation === 'graded') current.innerHTML = '<span class="icon-status"></span>';
 		if (input.confirmation === 'ungraded') current.innerHTML = '<span class="text-status">未批改</span>';
 	});
 
@@ -138,6 +146,10 @@ async function chapterAssignment(input: {
 	let attempts = 0;
 	const worker = {
 		isClose: false,
+		listeners: new Map<string, () => void>(),
+		once(event: string, listener: () => void) {
+			this.listeners.set(event, listener);
+		},
 		async doWork() {
 			attempts++;
 			assert.equal(questionRootRef.length, 1);
@@ -145,7 +157,8 @@ async function chapterAssignment(input: {
 			return [{ skipped: input.skipped, result: { finish: input.finish } }];
 		},
 		emit(event: string) {
-			assert.equal(event, 'done');
+			assert.equal(event, input.replaceDocument ? 'close' : 'done');
+			this.listeners.get(event)?.();
 		}
 	};
 	const success: string[] = [];
@@ -153,6 +166,8 @@ async function chapterAssignment(input: {
 	let elapsed = 0;
 	const createLoop = vm.runInNewContext(chapterAssignmentSource, {
 		...deps,
+		setInterval,
+		clearInterval,
 		Date: { now: () => elapsed },
 		$: {
 			async sleep(ms: number) {
@@ -169,7 +184,7 @@ async function chapterAssignment(input: {
 		ensureYktFontDecrypt: noop,
 		decryptYktNow: noop
 	});
-	await new Promise<void>((done) => createLoop({}, doc, done, 'work'));
+	await new Promise<void>((done) => createLoop({}, doc, done, 'work', () => !input.replaceDocument || attempts === 0));
 	return { attempts, clicks, success, warnings };
 }
 
@@ -617,6 +632,15 @@ async function main() {
 			[['[图片3]', '[图片4]'], ['[图片5]']]
 		);
 		assert.deepEqual(value.clicks, [1]);
+	});
+	await test('YKT new layout confirms submission and stops when its document is replaced', async () => {
+		const current = await chapterAssignment({ finish: true, newLayout: true });
+		assert.equal(current.clicks, 1);
+		assert.match(current.success[0], /本次确认提交 1 题/);
+		const stale = await chapterAssignment({ finish: true, newLayout: true, replaceDocument: true });
+		assert.equal(stale.attempts, 1);
+		assert.equal(stale.clicks, 0);
+		assert.deepEqual(stale.success, []);
 	});
 	await test('YKT chapter completion counts platform-confirmed submissions and leaves prior answers alone', async () => {
 		for (const confirmation of ['graded', 'ungraded'] as const) {

@@ -470,6 +470,90 @@ function mmlNodeText(node: Element): string {
 	}
 }
 
+/** detached 元素无法 getComputedStyle 时的块级标签兜底（对齐 innerText 的块级换行） */
+const BLOCK_TAGS = new Set([
+	'ADDRESS',
+	'ARTICLE',
+	'ASIDE',
+	'BLOCKQUOTE',
+	'DD',
+	'DIV',
+	'DL',
+	'DT',
+	'FIELDSET',
+	'FIGCAPTION',
+	'FIGURE',
+	'FOOTER',
+	'FORM',
+	'H1',
+	'H2',
+	'H3',
+	'H4',
+	'H5',
+	'H6',
+	'HEADER',
+	'HR',
+	'LI',
+	'MAIN',
+	'NAV',
+	'OL',
+	'P',
+	'PRE',
+	'SECTION',
+	'TABLE',
+	'TBODY',
+	'TD',
+	'TFOOT',
+	'TH',
+	'THEAD',
+	'TR',
+	'UL'
+]);
+
+/** 获取元素 display；detached 元素或异常时返回空字符串 */
+function getElementDisplay(el: HTMLElement): string {
+	try {
+		const view = el.ownerDocument?.defaultView;
+		if (view && el.isConnected) return view.getComputedStyle(el).display;
+	} catch {
+		// 忽略
+	}
+	return '';
+}
+
+/**
+ * 文本节点规范化：把源码缩进、Tab、换行折叠为单个空格。
+ * 语义换行（`<br>` / 块级边界）由遍历器单独写入 `\n`，不在此函数处理。
+ */
+function normalizeTextNode(text: string): string {
+	return text.replace(/\s+/g, ' ');
+}
+
+/**
+ * 块级元素判断：已挂载元素优先使用 computedStyle，detached 元素回退到标签表。
+ * inline / inline-block / contents 不产生块级换行。
+ */
+function isBlockElement(el: HTMLElement, display: string): boolean {
+	if (display) return display !== 'contents' && !display.startsWith('inline');
+	return BLOCK_TAGS.has(el.tagName);
+}
+
+/**
+ * 提取结果收尾格式化：
+ * - 水平空白折叠为单空格
+ * - 去掉语义换行两侧空白，合并连续换行
+ * - 去除首尾空白
+ *
+ * 源码换行已在 {@link normalizeTextNode} 中转为空格，这里只处理遍历器写入的语义换行。
+ */
+export function formatExtractedText(raw: string): string {
+	return raw
+		.replace(/[^\S\n]+/g, ' ')
+		.replace(/ *\n */g, '\n')
+		.replace(/\n{2,}/g, '\n')
+		.trim();
+}
+
 /**
  * 结构化 DOM 遍历：提取文本与图片 URL。
  *
@@ -482,9 +566,12 @@ function mmlNodeText(node: Element): string {
  * - MathJax 公式（mjx-container）线性化为纯文本（见 {@link extractMathJaxText}）。
  */
 export interface ExtractTextOptions {
+	/** 兼容原有题库与 AI 的公式分隔空格和多行输入按原文保留。 */
+	preserveWhitespace?: boolean;
 	/** 仅收集满足条件的 img（如 zhs 选项需排除按钮图片） */
 	imgFilter?: (img: HTMLImageElement) => boolean;
 }
+
 export function extractTextWithImages(
 	root: HTMLElement,
 	opts?: ExtractTextOptions
@@ -493,7 +580,7 @@ export function extractTextWithImages(
 	const images: string[] = [];
 	const walk = (node: Node) => {
 		if (node.nodeType === Node.TEXT_NODE) {
-			parts.push(node.textContent || '');
+			parts.push(opts?.preserveWhitespace ? node.textContent || '' : normalizeTextNode(node.textContent || ''));
 			return;
 		}
 		if (node.nodeType !== Node.ELEMENT_NODE) return;
@@ -518,17 +605,17 @@ export function extractTextWithImages(
 			parts.push('\n');
 			return;
 		}
-		// 跳过 display:none（仅对已挂载元素；detached 元素 getComputedStyle 返回空，不跳过）
-		try {
-			const view = el.ownerDocument?.defaultView;
-			if (view && el.isConnected && view.getComputedStyle(el).display === 'none') return;
-		} catch {
-			// 忽略
-		}
+
+		const display = getElementDisplay(el);
+		if (display === 'none') return;
+
+		const block = !opts?.preserveWhitespace && isBlockElement(el, display);
+		if (block) parts.push('\n');
 		for (const child of Array.from(el.childNodes)) walk(child);
+		if (block) parts.push('\n');
 	};
 	walk(root);
-	return { text: parts.join(''), images };
+	return { text: opts?.preserveWhitespace ? parts.join('') : formatExtractedText(parts.join('')), images };
 }
 
 /**
@@ -562,6 +649,12 @@ export function simplifyWorkResult(
 		error: wr.error,
 		type: wr.ctx?.type,
 		question,
+		options:
+			wr.ctx?.type === 'completion'
+				? []
+				: wr.ctx?.elements.options
+						?.filter(Boolean)
+						.map((o) => extractTextWithImages(o!).text.replace(/\s+/g, ' ').trim()) || [],
 		finish: wr.result?.finish,
 		searchInfos:
 			wr.ctx?.searchInfos.map((sr) => ({
@@ -570,7 +663,9 @@ export function simplifyWorkResult(
 				error: sr.error,
 				name: sr.name,
 				homepage: sr.homepage,
-				results: sr.results.map((ans) => [ans.question, ans.answer, ans.extra_data || {}])
+				icon: sr.icon,
+				results: sr.results.map((ans) => [ans.question, ans.answer, ans.extra_data || {}]),
+				extra: sr.extra
 			})) || []
 	};
 }

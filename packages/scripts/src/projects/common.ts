@@ -139,18 +139,43 @@ const onlineSelectionListeners = new Set<() => void>();
  */
 function formatQuestionForMessage(question: string): string {
 	if (!question) return question;
+
 	// 使用局部实例，避免共享正则（带 g 标志）的 lastIndex 状态互相干扰
 	const re = new RegExp(IMAGE_URL_REGEX.source, IMAGE_URL_REGEX.flags);
 	const placeholderMap = new Map<string, string>();
 	let counter = 0;
-	return question.replace(re, (url) => {
+	const withPlaceholders = question.replace(re, (url) => {
 		let p = placeholderMap.get(url);
 		if (!p) {
 			counter++;
-			p = `[图片${counter}]`;
+			p = counter <= MESSAGE_IMAGE_PLACEHOLDER_MAX ? `[图片${counter}]` : '[图片]';
 			placeholderMap.set(url, p);
 		}
 		return p;
+	});
+
+	const normalized = withPlaceholders
+		.replace(/<br\s*\/?>/gi, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+	const limited =
+		normalized.length > MESSAGE_QUESTION_MAX_LENGTH
+			? normalized.slice(0, MESSAGE_QUESTION_MAX_LENGTH) + '…'
+			: normalized;
+
+	return limited.replace(/[&<>"']/g, (ch) => {
+		switch (ch) {
+			case '&':
+				return '&amp;';
+			case '<':
+				return '&lt;';
+			case '>':
+				return '&gt;';
+			case '"':
+				return '&quot;';
+			default:
+				return '&#39;';
+		}
 	});
 }
 
@@ -245,6 +270,9 @@ const answererListHandlers = {
 /** worker 工作状态变化监听器（结果面板创建时注册，状态变化时触发重渲染以更新清空按钮显隐） */
 const workerWorkingChangeListeners = new Set<() => void>();
 
+const MESSAGE_QUESTION_MAX_LENGTH = 100;
+const MESSAGE_IMAGE_PLACEHOLDER_MAX = 5;
+let openAnswererSettingsPanel: (() => void) | undefined;
 const state = {
 	workResult: {
 		/** 答题 worker 是否正在工作中（动态答题器的"清空搜索结果"按钮在工作时隐藏，结束时显示） */
@@ -254,6 +282,9 @@ const state = {
 		 * 题目位置同步处理器
 		 */
 		questionPositionSyncHandler: {
+			'cx-questionnaire': (index: number) => {
+				$qsa('.question-item')[index]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			},
 			cx: (index: number) => {
 				const el = $qsa('[id*="sigleQuestionDiv"], .questionLi')[index];
 				if (el) {
@@ -1248,7 +1279,8 @@ export const CommonProject = Project.create({
 
 						// 主按钮（全局设置中唯一的配置按钮）直接打开代码配置弹窗（教程 + 手动填写）；
 						// 一键获取功能由代码配置弹窗内教程链接下方的「一键获取题库配置」按钮进入
-						this.onclick = () => openAnswererModal('custom');
+						openAnswererSettingsPanel = () => openAnswererModal('custom');
+						this.onclick = openAnswererSettingsPanel;
 					}
 				},
 				upload: {
@@ -2128,6 +2160,8 @@ export const CommonProject = Project.create({
 									h(SearchInfosElement, {
 										infos: result.searchInfos,
 										question: result.question,
+										options: result.options ?? [],
+										onOpenAnswererSettings: openAnswererSettingsPanel,
 										type: result.type,
 										reviewActions: reviewResult.reviewActions?.adopt
 											? {
@@ -2363,6 +2397,7 @@ export const CommonProject = Project.create({
 										{ style: { color: '#a1a1a1' } },
 										`搜索到 ${infos.map((i) => i.results).flat().length} 个结果，共耗时 ${resume} 秒`
 									),
+
 									h(SearchInfosElement, {
 										infos: infos.map((info) => ({
 											results: info.results.map(
@@ -2374,12 +2409,15 @@ export const CommonProject = Project.create({
 													]
 											),
 											homepage: info.homepage,
+											icon: info.icon,
 											name: info.name,
 											ai: info.ai,
 											ensemble: info.ensemble,
+											extra: info.extra,
 											error: info.error
 										})),
-										question: value
+										question: value,
+										onOpenAnswererSettings: openAnswererSettingsPanel
 									})
 								],
 								(div) => {

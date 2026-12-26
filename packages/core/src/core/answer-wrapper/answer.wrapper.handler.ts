@@ -116,6 +116,7 @@ export async function defaultAnswerWrapperHandler(
 			const {
 				name = '未知题库',
 				homepage = '#',
+				icon,
 				method = 'get',
 				type = 'fetch',
 				contentType = 'json',
@@ -184,6 +185,7 @@ export async function defaultAnswerWrapperHandler(
 					data: requestData,
 					type,
 					headers: JSON.parse(JSON.stringify(headers || {})),
+					maxResponseBytes: 1_000_000,
 					timeoutMs: options?.cancelOnTimeout ? timeout : undefined,
 					signal: options?.signal
 				});
@@ -199,7 +201,10 @@ export async function defaultAnswerWrapperHandler(
 				if (typeof responseHandler !== 'function') {
 					throw new Error('handler 响应处理器必须返回一个函数');
 				}
-				const info = responseHandler(responseData);
+				const rawInfo = responseHandler(responseData);
+				/** handler 可返回 { list, extra }；extra 仅作为待校验的不可信数据透传 */
+				const info = rawInfo && !Array.isArray(rawInfo) && Array.isArray(rawInfo.list) ? rawInfo.list : rawInfo;
+				const extra = rawInfo && !Array.isArray(rawInfo) && Array.isArray(rawInfo.list) ? rawInfo.extra : undefined;
 				if (info && Array.isArray(info)) {
 					/** 如果返回一个二维数组 */
 					if (info.every((item: any) => Array.isArray(item))) {
@@ -223,7 +228,9 @@ export async function defaultAnswerWrapperHandler(
 					url: wrapper.url,
 					name,
 					homepage,
+					icon,
 					results,
+					extra,
 					response: responseData,
 					data: requestData
 				});
@@ -234,6 +241,7 @@ export async function defaultAnswerWrapperHandler(
 					url: wrapper.url,
 					name,
 					homepage,
+					icon,
 					results: [],
 					response: undefined,
 					data: undefined,

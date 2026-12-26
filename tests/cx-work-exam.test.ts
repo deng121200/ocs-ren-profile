@@ -114,7 +114,7 @@ function loadWorkExamSource(mutate?: (source: string) => string) {
 		ts.forEachChild(node, visit);
 	};
 	visit(ast);
-	assert.equal(workCallbacks.length, 3, '整卷/随堂练习/章节三个答题器必须保持可提取');
+	assert.equal(workCallbacks.length, 4, '整卷/随堂练习/问卷/章节四个答题器必须保持可提取');
 	const workOrExamWork = workCallbacks[0];
 	assert.match(workOrExamWork, /cxExamChoiceHandle/, '整卷答题器必须保留新版客观题分支');
 	assert.match(workOrExamWork, /cxExamBlankHandle/, '整卷答题器必须保留新版填空题分支');

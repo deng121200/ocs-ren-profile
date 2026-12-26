@@ -1043,32 +1043,28 @@ export const ZHSProject = Project.create({
 					// 获取当前视频进度
 					const percent = parseInt(current_handle?.querySelector('.progress-num')?.textContent?.split('%')[0] || '');
 
-					const is_finish = !!current_handle?.querySelector('.time_icofinish');
+					const completed = !!current_handle?.querySelector('.time_icofinish') || percent >= 100;
 
-					if (!this.cfg.restudy) {
-						if (is_finish || (Number.isFinite(percent) && percent >= 100)) {
-							const { next } = await new Promise<{ next: boolean }>((resolve) => {
-								const timeout = setTimeout(() => {
-									modal?.remove();
-									resolve({ next: true });
-								}, 5 * 1000);
-								const modal = $modal.confirm({
-									content: '当前视频已播放完毕，重新播放还是智能跳转下一节？',
-									cancelButtonText: '重新播放',
-									confirmButtonText: '自动跳转（5s）',
-									onClose: () => resolve({ next: true }),
-									onConfirm: () => resolve({ next: true }),
-									onCancel() {
-										clearTimeout(timeout);
-										// 如果已经播放完了，则重置视频进度
-										media.currentTime = 1;
-										resolve({ next: false });
-									}
-								});
+					if (completed && !this.cfg.restudy) {
+						const { next } = await new Promise<{ next: boolean }>((resolve) => {
+							const timeout = setTimeout(() => {
+								modal?.remove();
+								resolve({ next: true });
+							}, 5 * 1000);
+							const modal = $modal.confirm({
+								content: '当前视频已播放完毕，重新播放还是智能跳转下一节？',
+								cancelButtonText: '重新播放',
+								confirmButtonText: '自动跳转（5s）',
+								onClose: () => resolve({ next: true }),
+								onConfirm: () => resolve({ next: true }),
+								onCancel() {
+									clearTimeout(timeout);
+									resolve({ next: false });
+								}
 							});
-							if (next) {
-								return;
-							}
+						});
+						if (next) {
+							return;
 						}
 					}
 
@@ -1078,7 +1074,7 @@ export const ZHSProject = Project.create({
 							volume: this.cfg.volume,
 							playbackRate: this.cfg.playbackRate,
 							definition: this.cfg.definition,
-							targetVideoTime: Number.isFinite(percent) ? media.duration * ((percent - 1) / 100) : undefined
+							targetVideoTime: !completed && percent > 0 ? media.duration * ((percent - 1) / 100) : 0
 						},
 						{
 							onreplay() {
@@ -1300,6 +1296,14 @@ export const ZHSProject = Project.create({
 							const start_index = cards.findIndex((c) => c.classList.contains('active')) || 0;
 							for (let index = start_index + 1; index < cards.length; index++) {
 								const card = cards[index];
+
+								// 智能模式下跳过章内选学资源
+								if (this.cfg.switchMode === 'job') {
+									const section = card.closest('.resources-section');
+									if (section?.querySelector('.resources-detail-title')?.textContent?.includes('选学')) {
+										continue;
+									}
+								}
 
 								if (this.cfg.restudy) {
 									target_el = card;
@@ -2311,7 +2315,7 @@ export const ZHSProject = Project.create({
 				const doJob = async () => {
 					await waitForCaptcha();
 
-					const [isTopVideoJob, isIframeJob] = [$qs('.video-js'), $qs('#previewIframe')];
+					const [isTopVideoJob, isIframeJob] = [$qs('.video-js'), $qs('#previewIframe,iframe[src*="/online/preview"]')];
 
 					if (!isTopVideoJob && !isIframeJob) {
 						$message.warn('当前章节不支持学习，即将跳转下一节');
@@ -2482,6 +2486,7 @@ export const ZHSProject = Project.create({
 								}
 							}
 						).catch((e) => $msgwc.error(String(e)));
+						$msgwc.success('视频播放完毕！');
 						$store.set('hikev2_polymas_video', 'end');
 						$store.set('hikev2_polymas_video_duration', '');
 					})
@@ -3040,9 +3045,7 @@ function smartWork(
 	CommonProject.scripts.workResults.methods.init({ dynamic: true });
 
 	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => {
-		const results = titles
-			.filter((t) => t?.innerText)
-			.map((t) => (t ? extractTextWithImages(t) : { text: '', images: [] as string[] }));
+		const results = titles.map((t) => (t ? extractTextWithImages(t) : { text: '', images: [] as string[] }));
 		return {
 			text: results.map((r) => r.text).join(','),
 			images: results.flatMap((r) => r.images)
@@ -3155,9 +3158,7 @@ function smartExam(
 	CommonProject.scripts.workResults.methods.init({ dynamic: true });
 
 	const titleTransformWithImages = (titles: (HTMLElement | undefined)[]) => {
-		const results = titles
-			.filter((t) => t?.innerText)
-			.map((t) => (t ? extractTextWithImages(t) : { text: '', images: [] as string[] }));
+		const results = titles.map((t) => (t ? extractTextWithImages(t) : { text: '', images: [] as string[] }));
 		return {
 			text: results.map((r) => r.text).join(','),
 			images: results.flatMap((r) => r.images)
@@ -3524,7 +3525,7 @@ function hikeHomework(
 			// 具体查询到 markdown-latex-container 类元素，防止 question-content 出现 understand-box 等问号图标，导致搜题出现图片题
 			title: '.qeustion-content .markdown-latex-container, .combination-content ',
 			// 具体查询到 markdown-latex-container 类元素，防止 option-content 出现 lou 等漏题图标，导致搜题出现图片题
-			options: '.option-item .markdown-latex-container, .vditor-content'
+			options: '.option-item .markdown-latex-container, .vditor-content, .polymas-editor-container-component'
 		},
 		thread: thread ?? 1,
 		answerSeparators: answerSeparators.split(',').map((s) => s.trim()),
@@ -3564,6 +3565,8 @@ function hikeHomework(
 				} else if (type?.includes('判断')) {
 					return 'judgement';
 				} else if (type?.includes('问答')) {
+					return 'completion';
+				} else if (type?.includes('填空')) {
 					return 'completion';
 				} else {
 					return undefined;

@@ -1,5 +1,66 @@
 import { $ } from '../../utils/common';
 
+const RESPONSE_SIZE_ERROR = '响应内容超过大小限制';
+
+function assertResponseTextSize(text: string, maxBytes?: number): void {
+	if (maxBytes !== undefined && new TextEncoder().encode(text).byteLength > maxBytes) {
+		throw new Error(RESPONSE_SIZE_ERROR);
+	}
+}
+
+/** fetch 按响应头或流式累计字节执行限制，超限后取消读取，避免先完整消费再解析。 */
+async function readResponseText(response: any, maxBytes?: number): Promise<string> {
+	if (maxBytes === undefined) return response.text();
+	const contentLength = Number(response.headers?.get?.('content-length'));
+	if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+		response.body?.cancel?.();
+		response.body?.destroy?.();
+		throw new Error(RESPONSE_SIZE_ERROR);
+	}
+
+	const decoder = new TextDecoder();
+	let total = 0;
+	let text = '';
+	const append = (chunk: unknown) => {
+		const bytes = typeof chunk === 'string' ? new TextEncoder().encode(chunk) : chunk;
+		if (!bytes || typeof (bytes as any).byteLength !== 'number') throw new Error('响应数据格式无效');
+		total += (bytes as any).byteLength;
+		if (total > maxBytes) throw new Error(RESPONSE_SIZE_ERROR);
+		text += decoder.decode(bytes as any, { stream: true });
+	};
+
+	const body = response.body;
+	if (body && typeof body.getReader === 'function') {
+		const reader = body.getReader();
+		try {
+			while (true) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				append(value);
+			}
+		} catch (error) {
+			await reader.cancel().catch(() => undefined);
+			throw error;
+		} finally {
+			reader.releaseLock?.();
+		}
+		return text + decoder.decode();
+	}
+	if (body && typeof body[Symbol.asyncIterator] === 'function') {
+		try {
+			for await (const chunk of body) append(chunk);
+		} catch (error) {
+			body.destroy?.();
+			throw error;
+		}
+		return text + decoder.decode();
+	}
+
+	const buffer = await response.arrayBuffer();
+	if (buffer.byteLength > maxBytes) throw new Error(RESPONSE_SIZE_ERROR);
+	return decoder.decode(buffer);
+}
+
 /**
  * 发起请求
  * @param url 请求地址
@@ -15,6 +76,7 @@ export function request<T extends 'json' | 'text'>(
 		data?: Record<string, any>;
 		/** Abort the in-flight request when a sequential bank reaches its time limit. */
 		timeoutMs?: number;
+		maxResponseBytes?: number;
 		signal?: AbortSignal;
 		/**
 		 * 状态探测场景：收到任何 HTTP 状态码都不 reject，
@@ -83,10 +145,23 @@ export function request<T extends 'json' | 'text'>(
 						method: method.toUpperCase() as 'GET' | 'HEAD' | 'POST',
 						data: requestData,
 						headers: Object.keys(headers).length ? headers : undefined,
-						responseType: responseType === 'json' ? 'json' : undefined,
+						responseType:
+							opts.maxResponseBytes !== undefined ? undefined : responseType === 'json' ? 'json' : undefined,
+						timeout: opts.timeoutMs,
+						ontimeout: () => fail(new Error('题库请求超时，请检查网络或重试。')),
 						onload: (response) => {
+							try {
+								assertResponseTextSize(response.responseText || '', opts.maxResponseBytes);
+							} catch (error) {
+								fail(error);
+								return;
+							}
 							if (opts.anyStatus) {
-								complete({ status: response.status, responseText: response.responseText || '' } as any);
+								complete({
+									status: response.status,
+									responseText: response.responseText || '',
+									finalUrl: response.finalUrl || url
+								} as any);
 								return;
 							}
 							if (response.status === 200) {
@@ -124,24 +199,21 @@ export function request<T extends 'json' | 'text'>(
 					headers,
 					signal: controller?.signal
 				})
-					.then((response) => {
-						if (opts.anyStatus) {
-							response
-								.text()
-								.then((text) => complete({ status: response.status, responseText: text } as any))
-								.catch(fail);
+					.then(async (response) => {
+						if (!opts.anyStatus && opts.timeoutMs !== undefined && !response.ok)
+							throw new Error('题库请求失败（HTTP ' + response.status + '）');
+						if (!opts.anyStatus && opts.maxResponseBytes === undefined) {
+							complete(await (responseType === 'json' ? response.json() : response.text()));
 							return;
 						}
-						if (opts.timeoutMs !== undefined && !response.ok) {
-							fail(new Error('题库请求失败（HTTP ' + response.status + '）'));
-							return;
-						}
-						if (responseType === 'json') {
-							response.json().then(complete).catch(fail);
-						} else {
-							// @ts-ignore
-							response.text().then(complete).catch(fail);
-						}
+						const text = await readResponseText(response, opts.maxResponseBytes);
+						complete(
+							opts.anyStatus
+								? ({ status: response.status, responseText: text, finalUrl: response.url || url } as any)
+								: responseType === 'json'
+								? JSON.parse(text)
+								: text
+						);
 					})
 					.catch((error) => {
 						fail(new Error(error));

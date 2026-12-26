@@ -5,5 +5,5 @@ import { prepareMathContent } from './mathjax-content';
 export function extractCxAIContent(element: HTMLElement): { text: string; images: string[] } {
 	const clone = element.cloneNode(true) as HTMLElement;
 	prepareMathContent(clone);
-	return extractTextWithImages(clone);
+	return extractTextWithImages(clone, { preserveWhitespace: true });
 }

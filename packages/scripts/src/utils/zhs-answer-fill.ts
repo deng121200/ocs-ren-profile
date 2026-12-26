@@ -117,7 +117,10 @@ export function zhsExamText(option: HTMLElement): TextControl | undefined {
 }
 
 export function zhsTrainingText(option: HTMLElement): TextControl | undefined {
-	const editor = findControl(option, '.vditor-reset[contenteditable]') || findControl(option, '.vditor-reset');
+	const editor =
+		findControl(option, '.tiptap') ||
+		findControl(option, '.vditor-reset[contenteditable]') ||
+		findControl(option, '.vditor-reset');
 	if (!editor) return;
 	return {
 		read: () => editor.textContent || '',
@@ -132,7 +135,7 @@ export function zhsTrainingText(option: HTMLElement): TextControl | undefined {
 				(!!editingHost && editingHost.getAttribute('contenteditable')?.toLowerCase() !== 'false');
 			if (!editable || !isAvailableForWriting(editor)) throw new Error(lockedTextFailure);
 			const paragraph = editor.ownerDocument.createElement('p');
-			paragraph.dataset.block = '0';
+			if (!editor.classList.contains('tiptap')) paragraph.dataset.block = '0';
 			paragraph.textContent = answer;
 			editor.textContent = '';
 			editor.appendChild(paragraph);

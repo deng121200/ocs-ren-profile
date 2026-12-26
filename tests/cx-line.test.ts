@@ -207,8 +207,8 @@ function loadLineSource(mutate?: (source: string) => string) {
 		ts.forEachChild(node, visit);
 	};
 	visit(ast);
-	assert.equal(workCallbacks.length, 3, '整卷/随堂练习/章节三个答题器必须保持可提取');
-	const chapterWork = workCallbacks[2];
+	assert.equal(workCallbacks.length, 4, '整卷/随堂练习/问卷/章节四个答题器必须保持可提取');
+	const chapterWork = workCallbacks[3];
 	assert.match(chapterWork, /lineHandle/, '章节答题器必须保留连线题分支');
 
 	const compiled = ts.transpileModule(

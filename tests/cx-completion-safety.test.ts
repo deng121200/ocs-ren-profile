@@ -5,7 +5,7 @@ import ts from 'typescript';
 import * as sourceCore from '../packages/core/src';
 
 /**
- * Execute all three actual CX work callbacks without running platform startup,
+ * Execute all four actual CX work callbacks without running platform startup,
  * navigation or upload logic. The AST exposes their original expressions inside
  * their original module imports; no production source file is rewritten.
  */
@@ -27,7 +27,11 @@ function loadCompletionWorkCallbacks(): any[] {
 		ts.forEachChild(node, visit);
 	};
 	visit(ast);
-	assert.equal(callbacks.length, 3, 'cover work/exam, mobile practice, and chapter callbacks explicitly');
+	assert.equal(
+		callbacks.length,
+		4,
+		'cover work/exam, mobile practice, questionnaire, and chapter callbacks explicitly'
+	);
 	const exposed = source + '\nexport const __completionWorkCallbacks = [' + callbacks.join(',\n') + '];\n';
 	const compiled = ts.transpileModule(exposed, {
 		compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true }
@@ -59,7 +63,7 @@ async function main() {
 			for (const [sample, answer] of samples.entries()) {
 				const root = document.createElement('section');
 				root.innerHTML =
-					'<input type="hidden" name="type123" id="answertype123" value="4">' +
+					'<input type="hidden" class="que-type" name="type123" id="answertype123" value="4">' +
 					'<div class="host"><div class="editor"><textarea>old</textarea><iframe></iframe></div>' +
 					'<button onclick="saveQuestion()">save</button></div>';
 				document.body.append(root);
@@ -68,7 +72,7 @@ async function main() {
 					const textarea = editor.querySelector('textarea')!;
 					const body = editor.querySelector('iframe')!.contentDocument!.body;
 					// Chapter's production option is a textarea; the other two use an editor container.
-					const option = index === 2 ? textarea : editor;
+					const option = index === 3 ? textarea : editor;
 					let saves = 0;
 					root.querySelector('button')!.onclick = () => {
 						saves++;

@@ -13,5 +13,5 @@ export function extractYktAIContent(element: HTMLElement, blankInputSelector?: s
 	if (blankInputSelector) {
 		for (const input of Array.from(clone.querySelectorAll(blankInputSelector))) input.replaceWith('____');
 	}
-	return extractTextWithImages(clone);
+	return extractTextWithImages(clone, { preserveWhitespace: true });
 }

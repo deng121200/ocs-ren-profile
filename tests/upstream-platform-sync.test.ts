@@ -37,6 +37,14 @@ const source = [
 	declaration(strings, 'StringUtils', 'class'),
 	declaration(workerUtils, 'getOrderByChar', 'function'),
 	declaration(cx, 'getCXSharedOption', 'function'),
+	declaration(cx, 'readerAndFillHandle', 'function'),
+	declaration(cx, 'answerVideoQuiz', 'function'),
+	declaration(cx, 'formatCompletionAnswer', 'function'),
+	declaration(work, 'BLOCK_TAGS', 'variable'),
+	declaration(work, 'getElementDisplay', 'function'),
+	declaration(work, 'normalizeTextNode', 'function'),
+	declaration(work, 'isBlockElement', 'function'),
+	declaration(work, 'formatExtractedText', 'function'),
 	declaration(work, 'extractTextWithImages', 'function'),
 	declaration(work, 'removeRedundantWords', 'function'),
 	declaration(ykt, 'selectors', 'variable'),
@@ -46,7 +54,7 @@ const source = [
 	declaration(ykt, 'parseYktQuestionType', 'function'),
 	declaration(study, 'waitFor', 'function'),
 	declaration(study, 'waitForElement', 'function'),
-	'globalThis.helpers = { getCXSharedOption, cloneYktForTextExtract, extractYktTitleText, optionExtract, parseYktQuestionType, waitFor, waitForElement };'
+	'globalThis.helpers = { readerAndFillHandle,answerVideoQuiz,formatCompletionAnswer,getCXSharedOption, cloneYktForTextExtract, extractYktTitleText, optionExtract, parseYktQuestionType, waitFor, waitForElement };'
 ].join('\n');
 const context: any = { Node, document, $qs, $qsa, setInterval, clearInterval, setTimeout, clearTimeout };
 vm.runInNewContext(
@@ -158,6 +166,55 @@ function element(html: string) {
 }
 
 async function main() {
+	await test('CX video quiz excludes controls, preserves option order and never submits stale results', async () => {
+		for (const kind of ['radio', 'checkbox']) {
+			const page = element(
+				'<section class="ans-videoquiz"><div class="tkTopic_title">题型</div><div class="tkItem_title">题干</div><div class="ans-videoquiz-opt"><label><input type="' +
+					kind +
+					'">甲</label><label><input type="' +
+					kind +
+					'">乙</label></div><div class="tkTopic_oper"><button>提交</button>继续学习</div></section>'
+			);
+			const submit = page.querySelector('button')!;
+			let clicks = 0;
+			submit.onclick = () => {
+				clicks++;
+			};
+			context.CommonProject = {
+				scripts: {
+					settings: {
+						methods: { getWorkOptions: () => ({ answererWrappers: [{}], period: 0, answerSeparators: ',' }) }
+					}
+				}
+			};
+			let calls = 0;
+			context.createCommonAnswerer = (opts: any) => async () => {
+				calls++;
+				assert.equal(opts.titleTransform().text, '题干');
+				assert.equal(opts.optionsTransform().text, '甲\n乙');
+				return [];
+			};
+			const handled = new Set<string>();
+			for (let i = 0; i < 2; i++) await helpers.answerVideoQuiz(submit, handled, () => false);
+			assert.equal(calls, 1);
+			assert.equal(clicks, 0);
+		}
+	});
+	await test('CX cloze preserves legacy choices, accepts new markup and rejects partial answers', async () => {
+		context.$ = { sleep: async () => {} };
+		const a = element('<span class="saveSingleSelect" data="B">乙</span>');
+		const b = element('<div class="stem_answer"><div>甲</div><div>乙</div></div>');
+		const chosen: string[] = [];
+		for (const el of [a, b]) el.onclick = (ev) => chosen.push((ev.target as HTMLElement).textContent!);
+		const run = (values: string[]) =>
+			helpers.readerAndFillHandle([{ results: values.map((answer) => ({ answer })) }], [a, b]);
+		assert.equal((await run(['B', 'AB'])).finish, false);
+		assert.deepEqual(chosen, []);
+		assert.equal((await run(['B', 'A'])).finish, true);
+		assert.deepEqual(chosen, ['乙', '甲']);
+		assert.equal(helpers.formatCompletionAnswer('$\\frac{1}{2}$'), '1/2');
+		assert.equal(helpers.formatCompletionAnswer('x=\\frac{1}{2}'), 'x=\\frac{1}{2}');
+	});
 	await test('CX shared choices reject non-letter and out-of-range answers without selecting another option', () => {
 		const box = element(
 			'<label><span class="num_option">A</span></label><label><span class="num_option">B</span></label>'
